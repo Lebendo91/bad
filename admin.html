@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Accès Administrateur</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Particles d'arrière-plan */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, rgba(255, 255, 255, 0.1), transparent),
+                radial-gradient(2px 2px at 40px 70px, rgba(255, 107, 53, 0.1), transparent),
+                radial-gradient(1px 1px at 90px 40px, rgba(247, 147, 30, 0.1), transparent);
+            background-repeat: repeat;
+            background-size: 120px 120px;
+            animation: sparkle 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes sparkle {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(-120px); }
+        }
+
+        .login-container, .admin-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 2.5rem;
+            border-radius: 20px;
+            color: #333;
+            width: 90%;
+            max-width: 1000px;
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.1);
+            position: relative;
+            z-index: 1;
+            animation: slideUp 0.8s ease-out;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-container::before,
+        .admin-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 20px;
+            padding: 2px;
+            background: linear-gradient(45deg, #ff6b35, #f7931e, #ff6b35);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite: xor;
+            opacity: 0.3;
+            animation: borderGlow 3s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes borderGlow {
+            0% { opacity: 0.3; }
+            100% { opacity: 0.6; }
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 2rem;
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        input, select, textarea {
+            padding: 0.8rem 1rem;
+            margin: 0.5rem 0;
+            border-radius: 12px;
+            border: 2px solid #eee;
+            width: 100%;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.9);
+            position: relative;
+            z-index: 10;
+            box-sizing: border-box;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #ff6b35;
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+            transform: translateY(-2px);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #555;
+        }
+
+        button {
+            padding: 0.9rem 1.8rem;
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        button:hover::before {
+            left: 100%;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(255, 107, 53, 0.4);
+        }
+
+        button:active {
+            transform: translateY(-1px);
+        }
+
+        .admin-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #eee;
+            position: relative;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 1rem 2rem;
+            cursor: pointer;
+            font-weight: 600;
+            border-bottom: 3px solid transparent;
+            transition: all 0.4s ease;
+            position: relative;
+            color: #666;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .tab-btn:hover {
+            background: rgba(255, 107, 53, 0.1);
+            color: #ff6b35;
+            transform: translateY(-2px);
+        }
+
+        .tab-btn.active {
+            border-bottom-color: #ff6b35;
+            color: #ff6b35;
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            animation: tabSlide 0.3s ease;
+        }
+
+        @keyframes tabSlide {
+            from { width: 0; }
+            to { width: 100%; }
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        .admin-card-list > div {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, #f8f9fa, #ffffff);
+            border-radius: 15px;
+            margin-bottom: 1rem;
+            border: 1px solid #e9ecef;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .admin-card-list > div::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 107, 53, 0.1), transparent);
+            transition: left 0.6s;
+        }
+
+        .admin-card-list > div:hover::before {
+            left: 100%;
+        }
+
+        .admin-card-list > div:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.1);
+            border-color: #ff6b35;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f8f9fa, #ffffff);
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            border: 1px solid #e9ecef;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 107, 53, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-card h4 {
+            margin: 0 0 1rem 0;
+            color: #666;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-value.orange { color: #ff6b35; }
+        .stat-value.green { color: #28a745; }
+        .stat-value.blue { color: #007bff; }
+
+        #error-message {
+            background: linear-gradient(45deg, #ff6b6b, #ff5252);
+            color: white;
+            padding: 1rem;
+            border-radius: 12px;
+            text-align: center;
+            margin-top: 1rem;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .delete-btn {
+            background: linear-gradient(45deg, #dc3545, #c82333) !important;
+            margin-left: 0.5rem;
+        }
+
+        .delete-btn:hover {
+            box-shadow: 0 10px 30px rgba(220, 53, 69, 0.4) !important;
+        }
+
+        .edit-btn {
+            background: linear-gradient(45deg, #28a745, #20c997) !important;
+        }
+
+        .edit-btn:hover {
+            box-shadow: 0 10px 30px rgba(40, 167, 69, 0.4) !important;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .login-container, .admin-container {
+                padding: 1.5rem;
+                margin: 1rem;
+            }
+
+            .admin-tabs {
+                flex-wrap: wrap;
+            }
+
+            .tab-btn {
+                padding: 0.8rem 1.2rem;
+                font-size: 0.9rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="login" class="login-container">
+    <h2>🔒 Accès Administrateur</h2>
+    <div class="form-group">
+        <label for="password">Mot de passe :</label>
+        <input type="password" id="password" placeholder="Entrez votre mot de passe">
+    </div>
+    <button onclick="checkPassword()">
+        <span id="loginText">Se connecter</span>
+        <span id="loginLoader" class="loading" style="display: none;"></span>
+    </button>
+    <div id="error-message" style="display:none;">
+        ❌ Mot de passe incorrect
+    </div>
+</div>
+
+<div id="adminPanel" class="admin-container" style="display:none;">
+    <h2>👨‍💼 Interface Administrateur</h2>
+    <div class="admin-tabs">
+        <button class="tab-btn active" onclick="switchTab('cards')">
+            🃏 Gestion Cartes
+        </button>
+        <button class="tab-btn" onclick="switchTab('orders')">
+            📦 Commandes
+        </button>
+        <button class="tab-btn" onclick="switchTab('stats')">
+            📊 Statistiques
+        </button>
+    </div>
+
+    <!-- Onglet Cartes -->
+    <div id="cardsTab" class="tab-content active">
+        <h3>➕ Ajouter une nouvelle carte</h3>
+        <form id="addCardForm">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem;">
+                <div class="form-group">
+                    <label for="cardName">Nom de la carte :</label>
+                    <input type="text" id="cardName" placeholder="Ex: Pikachu" required>
+                </div>
+                <div class="form-group">
+                    <label for="cardPrice">Prix (€) :</label>
+                    <input type="number" id="cardPrice" step="0.01" placeholder="0.00" required>
+                </div>
+                <div class="form-group">
+                    <label for="cardRarity">Rareté :</label>
+                    <select id="cardRarity" required>
+                        <option value="common">🟢 Commune</option>
+                        <option value="rare">🔵 Rare</option>
+                        <option value="epic">🟣 Épique</option>
+                        <option value="legendary">🟡 Légendaire</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cardStock">Stock :</label>
+                    <input type="number" id="cardStock" placeholder="0" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="cardDescription">Description :</label>
+                <textarea id="cardDescription" rows="3" placeholder="Description de la carte..."></textarea>
+            </div>
+            <div class="form-group">
+                <label for="cardEmoji">Emoji :</label>
+                <input type="text" id="cardEmoji" maxlength="2" placeholder="🎮">
+            </div>
+            <button type="submit">
+                <span id="addCardText">✨ Ajouter la carte</span>
+                <span id="addCardLoader" class="loading" style="display: none;"></span>
+            </button>
+        </form>
+
+        <h3 style="margin-top: 3rem;">📋 Cartes existantes</h3>
+        <div id="adminCardsList" class="admin-card-list"></div>
+    </div>
+
+    <!-- Onglet Commandes -->
+    <div id="ordersTab" class="tab-content">
+        <h3>📦 Commandes récentes</h3>
+        <div id="ordersList"></div>
+    </div>
+
+    <!-- Onglet Statistiques -->
+    <div id="statsTab" class="tab-content">
+        <h3>📊 Statistiques de vente</h3>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>Articles vendus</h4>
+                <div class="stat-value orange" id="totalSold">0</div>
+            </div>
+            <div class="stat-card">
+                <h4>Revenus totaux</h4>
+                <div class="stat-value green" id="totalRevenue">0€</div>
+            </div>
+            <div class="stat-card">
+                <h4>Commandes</h4>
+                <div class="stat-value blue" id="totalOrders">0</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:5000/api';
+
+    function checkPassword() {
+        const password = document.getElementById('password').value;
+        const correctPassword = 'admin123'; // 🔐 À personnaliser
+        
+        // Animation de chargement
+        document.getElementById('loginText').style.display = 'none';
+        document.getElementById('loginLoader').style.display = 'inline-block';
+        
+        setTimeout(() => {
+            if (password === correctPassword) {
+                document.getElementById('login').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                loadAdminData();
+            } else {
+                document.getElementById('error-message').style.display = 'block';
+                setTimeout(() => {
+                    document.getElementById('error-message').style.display = 'none';
+                }, 3000);
+            }
+            
+            document.getElementById('loginText').style.display = 'inline';
+            document.getElementById('loginLoader').style.display = 'none';
+        }, 1000);
+    }
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+        event.target.classList.add('active');
+        document.getElementById(tabName + 'Tab').classList.add('active');
+
+        if (tabName === 'orders') loadOrders();
+        if (tabName === 'stats') loadStats();
+    }
+
+    async function loadAdminData() {
+        await loadAdminCards();
+        await loadOrders();
+        await loadStats();
+    }
+
+    async function loadAdminCards() {
+        try {
+            const response = await fetch(`${API_BASE}/cards`);
+            const cards = await response.json();
+            const adminCardsList = document.getElementById('adminCardsList');
+            adminCardsList.innerHTML = '';
+
+            cards.forEach(card => {
+                const rarityEmoji = {
+                    'common': '🟢',
+                    'rare': '🔵',
+                    'epic': '🟣',
+                    'legendary': '🟡'
+                };
+
+                const cardElement = document.createElement('div');
+                cardElement.innerHTML = `
+                    <div>
+                        <strong>${card.emoji || '🎮'} ${card.name}</strong><br>
+                        <small style="color: #666;">
+                            💰 ${card.price.toFixed(2)} € • 
+                            📦 Stock: ${card.stock} • 
+                            ${rarityEmoji[card.rarity] || '⚪'} ${card.rarity}
+                        </small>
+                    </div>
+                    <div>
+                        <button class="edit-btn" onclick="editCard(${card.id})">✏️ Éditer</button>
+                        <button class="delete-btn" onclick="deleteCard(${card.id})">🗑️ Supprimer</button>
+                    </div>
+                `;
+                adminCardsList.appendChild(cardElement);
+            });
+        } catch (error) {
+            console.error('Erreur:', error);
+            alert('❌ Erreur lors du chargement des cartes');
+        }
+    }
+
+    document.getElementById('addCardForm').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        
+        // Animation de chargement
+        document.getElementById('addCardText').style.display = 'none';
+        document.getElementById('addCardLoader').style.display = 'inline-block';
+        
+        const cardData = {
+            name: document.getElementById('cardName').value,
+            price: parseFloat(document.getElementById('cardPrice').value),
+            rarity: document.getElementById('cardRarity').value,
+            stock: parseInt(document.getElementById('cardStock').value),
+            description: document.getElementById('cardDescription').value,
+            emoji: document.getElementById('cardEmoji').value || '🎮'
+        };
+
+        try {
+            const response = await fetch(`${API_BASE}/cards`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(cardData)
+            });
+            if (response.ok) {
+                alert('✅ Carte ajoutée avec succès');
+                await loadAdminCards();
+                document.getElementById('addCardForm').reset();
+            }
+        } catch (error) {
+            alert('❌ Erreur lors de l\'ajout de la carte');
+        }
+        
+        document.getElementById('addCardText').style.display = 'inline';
+        document.getElementById('addCardLoader').style.display = 'none';
+    });
+
+    async function editCard(cardId) {
+        const newName = prompt('📝 Nouveau nom:');
+        const newPrice = prompt('💰 Nouveau prix:');
+        const newStock = prompt('📦 Nouveau stock:');
+        if (newName && newPrice && newStock) {
+            try {
+                await fetch(`${API_BASE}/cards/${cardId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        name: newName, 
+                        price: parseFloat(newPrice), 
+                        stock: parseInt(newStock) 
+                    })
+                });
+                await loadAdminCards();
+                alert('✅ Carte modifiée avec succès');
+            } catch (error) {
+                alert('❌ Erreur lors de la modification');
+            }
+        }
+    }
+
+    async function deleteCard(cardId) {
+        if (confirm('🗑️ Supprimer définitivement cette carte ?')) {
+            try {
+                await fetch(`${API_BASE}/cards/${cardId}`, { method: 'DELETE' });
+                await loadAdminCards();
+                alert('✅ Carte supprimée avec succès');
+            } catch (error) {
+                alert('❌ Erreur lors de la suppression');
+            }
+        }
+    }
+
+    async function loadOrders() {
+        // Fonction à implémenter selon votre API
+        const ordersList = document.getElementById('ordersList');
+        ordersList.innerHTML = '<p style="text-align: center; color: #666;">📋 Aucune commande pour le moment</p>';
+    }
+
+    async function loadStats() {
+        try {
+            const response = await fetch(`${API_BASE}/stats`);
+            const stats = await response.json();
+            
+            // Animation des chiffres
+            animateNumber('totalSold', stats.total_items_sold || 0);
+            animateNumber('totalRevenue', (stats.total_revenue || 0).toFixed(2), '€');
+            animateNumber('totalOrders', stats.total_orders || 0);
+        } catch (error) {
+            console.error('Erreur stats:', error);
+            document.getElementById('totalSold').textContent = '0';
+            document.getElementById('totalRevenue').textContent = '0€';
+            document.getElementById('totalOrders').textContent = '0';
+        }
+    }
+
+    function animateNumber(elementId, finalValue, suffix = '') {
+        const element = document.getElementById(elementId);
+        const duration = 1500;
+        const steps = 60;
+        const increment = finalValue / steps;
+        let current = 0;
+        
+        const timer = setInterval(() => {
+            current += increment;
+            if (current >= finalValue) {
+                current = finalValue;
+                clearInterval(timer);
+            }
+            element.textContent = Math.floor(current) + suffix;
+        }, duration / steps);
+    }
+
+    // Gestion du clavier
+    document.getElementById('password').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            checkPassword();
+        }
+    });
+</script>
+
+</body>
+</html>

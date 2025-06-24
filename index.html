@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>McLovin Cards - Cartes à Collectionner</title>
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid #ffd700;
+        }
+
+        .nav {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            color: #ffd700;
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .nav-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .admin-btn, .cart-btn {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: none;
+            transition: transform 0.3s;
+        }
+
+        .admin-btn:hover, .cart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .cart-count {
+            background: #ffd700;
+            color: #333;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-left: 0.5rem;
+        }
+
+        .main-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 3rem;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+        }
+
+        .hero h1 {
+            font-size: 2.5rem;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 1rem;
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .filter-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid transparent;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .filter-btn.active, .filter-btn:hover {
+            background: #ffd700;
+            color: #333;
+            border-color: #ffd700;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .card-item {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-item:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 15px 40px rgba(255,215,0,0.4);
+        }
+
+        .card-image {
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            position: relative;
+        }
+
+        .rarity-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 0.3rem 0.6rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .common { background: #28a745; color: white; }
+        .rare { background: #007bff; color: white; }
+        .epic { background: #6f42c1; color: white; }
+        .legendary { background: #ffd700; color: #333; }
+
+        .card-info {
+            color: #333;
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-description {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 1rem;
+        }
+
+        .card-price {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #ff6b35;
+            margin-bottom: 1rem;
+        }
+
+        .buy-btn {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            transition: all 0.3s;
+        }
+
+        .buy-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .buy-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .stock-info {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.5rem;
+        }
+
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 2rem;
+            border-radius: 15px;
+            max-width: 90%;
+            max-height: 80%;
+            overflow-y: auto;
+            color: #333;
+        }
+
+        .close {
+            float: right;
+            font-size: 2rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .close:hover {
+            color: #333;
+        }
+
+        /* Interface Admin */
+        .admin-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            color: #333;
+        }
+
+        .admin-tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #eee;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 1rem 2rem;
+            cursor: pointer;
+            font-weight: bold;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            border-bottom-color: #ff6b35;
+            color: #ff6b35;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #ff6b35;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff6b35, #f7931e);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 1rem;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .admin-card-list {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .admin-card-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .admin-card-image {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .admin-card-info {
+            flex: 1;
+        }
+
+        .admin-card-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+        }
+
+        .error {
+            background: #dc3545 !important;
+        }
+
+        /* Stripe payment form */
+        #payment-form {
+            max-width: 500px;
+            margin: 2rem auto;
+        }
+
+        #card-element {
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+            margin-bottom: 1rem;
+        }
+
+        #card-errors {
+            color: #dc3545;
+            margin-top: 0.5rem;
+        }
+
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .cards-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+            .nav { flex-direction: column; gap: 1rem; }
+            .filters { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <nav class="nav">
+            <div class="logo">🃏 McLovin Cards</div>
+            <div class="nav-controls">
+                <!-- <button class="admin-btn" onclick="openAdmin()">👨‍💼 Admin</button>-->
+                <button class="cart-btn" onclick="openCart()">
+                    🛒 Panier <span class="cart-count" id="cartCount">0</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <div class="main-content">
+        <div class="hero">
+            <h1>Collection McLovin Cards</h1>
+            <p>Collectionnez les cartes les plus épiques de Superbad !</p>
+        </div>
+
+        <div class="filters">
+            <button class="filter-btn active" onclick="filterCards('all')">Toutes</button>
+            <button class="filter-btn" onclick="filterCards('common')">Communes</button>
+            <button class="filter-btn" onclick="filterCards('rare')">Rares</button>
+            <button class="filter-btn" onclick="filterCards('epic')">Épiques</button>
+            <button class="filter-btn" onclick="filterCards('legendary')">Légendaires</button>
+        </div>
+
+        <div class="cards-grid" id="cardsGrid">
+            <!-- Les cartes seront générées par JavaScript -->
+        </div>
+    </div>
+
+    <!-- Modal Panier -->
+    <div id="cartModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>🛒 Mon Panier</h2>
+            <div id="cartItems"></div>
+            <div id="cartTotal"></div>
+            <button class="btn-primary" onclick="proceedToPayment()" id="checkoutBtn">💳 Procéder au paiement</button>
+        </div>
+    </div>
+
+    <!-- Modal Paiement -->
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>💳 Paiement sécurisé</h2>
+            <div id="payment-summary"></div>
+            <form id="payment-form">
+                <div id="card-element">
+                    <!-- Stripe Elements insérera le formulaire de carte ici -->
+                </div>
+                <div id="card-errors" role="alert"></div>
+                <button type="submit" id="submit-payment" class="btn-primary">Payer maintenant</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Admin -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <div class="admin-panel">
+                <h2>👨‍💼 Interface Administrateur</h2>
+                
+                <div class="admin-tabs">
+                    <button class="tab-btn active" onclick="switchTab('cards')">Gestion Cartes</button>
+                    <button class="tab-btn" onclick="switchTab('orders')">Commandes</button>
+                    <button class="tab-btn" onclick="switchTab('stats')">Statistiques</button>
+                </div>
+
+                <!-- Onglet Gestion Cartes -->
+                <div id="cardsTab" class="tab-content active">
+                    <h3>Ajouter une nouvelle carte</h3>
+                    <form id="addCardForm">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div class="form-group">
+                                <label for="cardName">Nom de la carte :</label>
+                                <input type="text" id="cardName" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="cardPrice">Prix (€) :</label>
+                                <input type="number" id="cardPrice" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="cardRarity">Rareté :</label>
+                                <select id="cardRarity" required>
+                                    <option value="common">Commune</option>
+                                    <option value="rare">Rare</option>
+                                    <option value="epic">Épique</option>
+                                    <option value="legendary">Légendaire</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="cardStock">Stock :</label>
+                                <input type="number" id="cardStock" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="cardDescription">Description :</label>
+                            <textarea id="cardDescription" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="cardEmoji">Emoji :</label>
+                            <input type="text" id="cardEmoji" maxlength="2" placeholder="🎮">
+                        </div>
+                        <button type="submit" class="btn-primary">Ajouter la carte</button>
+                    </form>
+
+                    <h3 style="margin-top: 2rem;">Cartes existantes</h3>
+                    <div id="adminCardsList" class="admin-card-list">
+                        <!-- Liste des cartes générée par JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Onglet Commandes -->
+                <div id="ordersTab" class="tab-content">
+                    <h3>Commandes récentes</h3>
+                    <div id="ordersList">
+                        <!-- Commandes générées par JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Onglet Statistiques -->
+                <div id="statsTab" class="tab-content">
+                    <h3>Statistiques de vente</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; text-align: center;">
+                            <h4>Articles vendus</h4>
+                            <div style="font-size: 2rem; font-weight: bold; color: #ff6b35;" id="totalSold">0</div>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; text-align: center;">
+                            <h4>Revenus totaux</h4>
+                            <div style="font-size: 2rem; font-weight: bold; color: #28a745;" id="totalRevenue">0€</div>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; text-align: center;">
+                            <h4>Commandes</h4>
+                            <div style="font-size: 2rem; font-weight: bold; color: #007bff;" id="totalOrders">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE = 'http://localhost:5000/api';
+        let stripe = null;
+        let elements = null;
+        let card = null;
+
+        // Variables globales
+        let cards = [];
+        let cart = [];
+        let orders = [];
+        let currentFilter = 'all';
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', async function() {
+            await initializeStripe();
+            await loadCards();
+            renderCards();
+            updateCartCount();
+            setupModals();
+        });
+
+        // Initialisation de Stripe
+        async function initializeStripe() {
+            try {
+                const response = await fetch('/config');
+                const config = await response.json();
+                stripe = Stripe(config.stripe_publishable_key);
+                console.log('Stripe initialisé');
+            } catch (error) {
+                console.error('Erreur lors de l\'initialisation de Stripe:', error);
+                showNotification('Erreur de configuration du paiement', 'error');
+            }
+        }
+
+        // Chargement des cartes depuis l'API
+        async function loadCards() {
+            try {
+                const response = await fetch(`${API_BASE}/cards`);
+                if (response.ok) {
+                    cards = await response.json();
+                } else {
+                    throw new Error('Erreur lors du chargement des cartes');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors du chargement des cartes', 'error');
+            }
+        }
+
+        // Rendu des cartes
+        function renderCards() {
+            const grid = document.getElementById('cardsGrid');
+            grid.innerHTML = '';
+
+            const filteredCards = currentFilter === 'all' 
+                ? cards 
+                : cards.filter(card => card.rarity === currentFilter);
+
+            filteredCards.forEach(card => {
+                const cardElement = document.createElement('div');
+                cardElement.className = 'card-item';
+                cardElement.innerHTML = `
+                    <div class="card-image">
+                        ${card.emoji}
+                        <div class="rarity-badge ${card.rarity}">${getRarityText(card.rarity)}</div>
+                    </div>
+                    <div class="card-info">
+                        <div class="card-title">${card.name}</div>
+                        <div class="card-description">${card.description}</div>
+                        <div class="card-price">${card.price.toFixed(2)} €</div>
+                        <button class="buy-btn" onclick="addToCart(${card.id})" ${card.stock === 0 ? 'disabled' : ''}>
+                            ${card.stock === 0 ? 'Rupture de stock' : 'Ajouter au panier'}
+                        </button>
+                        <div class="stock-info">Stock: ${card.stock}</div>
+                    </div>
+                `;
+                grid.appendChild(cardElement);
+            });
+        }
+
+        function getRarityText(rarity) {
+            const rarities = {
+                common: 'Commune',
+                rare: 'Rare',
+                epic: 'Épique',
+                legendary: 'Légendaire'
+            };
+            return rarities[rarity];
+        }
+
+        // Filtrage des cartes
+        function filterCards(rarity) {
+            currentFilter = rarity;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            renderCards();
+        }
+
+        // Gestion du panier
+        function addToCart(cardId) {
+            const card = cards.find(c => c.id === cardId);
+            if (card && card.stock > 0) {
+                // Vérifier si la carte est déjà dans le panier
+                const existingItem = cart.find(item => item.id === cardId);
+                if (existingItem) {
+                    existingItem.quantity = (existingItem.quantity || 1) + 1;
+                } else {
+                    cart.push({...card, quantity: 1});
+                }
+                updateCartCount();
+                showNotification(`${card.name} ajouté au panier !`);
+            }
+        }
+
+        function updateCartCount() {
+            const totalItems = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+            document.getElementById('cartCount').textContent = totalItems;
+        }
+
+        function openCart() {
+            const modal = document.getElementById('cartModal');
+            const cartItems = document.getElementById('cartItems');
+            const cartTotal = document.getElementById('cartTotal');
+            
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p>Votre panier est vide</p>';
+                cartTotal.innerHTML = '';
+                document.getElementById('checkoutBtn').style.display = 'none';
+            } else {
+                let total = 0;
+                cartItems.innerHTML = '';
+                
+                cart.forEach((item, index) => {
+                    const itemTotal = item.price * (item.quantity || 1);
+                    total += itemTotal;
+                    cartItems.innerHTML += `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid #eee;">
+                            <div>
+                                <strong>${item.name}</strong><br>
+                                <span style="color: #666;">${item.price.toFixed(2)} € x ${item.quantity || 1} = ${itemTotal.toFixed(2)} €</span>
+                            </div>
+                            <div>
+                                <button onclick="changeQuantity(${index}, -1)" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.3rem 0.6rem; margin-right: 0.5rem;">-</button>
+                                <span>${item.quantity || 1}</span>
+                                <button onclick="changeQuantity(${index}, 1)" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.3rem 0.6rem; margin: 0 0.5rem;">+</button>
+                                <button class="btn-danger" onclick="removeFromCart(${index})">Supprimer</button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                cartTotal.innerHTML = `<h3>Total: ${total.toFixed(2)} €</h3>`;
+                document.getElementById('checkoutBtn').style.display = 'inline-block';
+            }
+            
+            modal.style.display = 'block';
+        }
+
+        function changeQuantity(index, change) {
+            const item = cart[index];
+            const newQuantity = (item.quantity || 1) + change;
+            
+            if (newQuantity <= 0) {
+                removeFromCart(index);
+            } else {
+                const originalCard = cards.find(c => c.id === item.id);
+                if (originalCard && newQuantity <= originalCard.stock + (item.quantity || 1)) {
+                    item.quantity = newQuantity;
+                    updateCartCount();
+                    openCart(); // Refresh cart display
+                } else {
+                    showNotification('Stock insuffisant', 'error');
+                }
+            }
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateCartCount();
+            openCart(); // Refresh cart display
+        }
+
+        // Processus de paiement
+        function proceedToPayment() {
+            if (cart.length === 0) return;
+            
+            document.getElementById('cartModal').style.display = 'none';
+            showPaymentModal();
+        }
+
+        function showPaymentModal() {
+            const modal = document.getElementById('paymentModal');
+            const summary = document.getElementById('payment-summary');
+            
+            const total = cart.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
+            
+            summary.innerHTML = `
+                <h3>Récapitulatif de votre commande</h3>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+                    ${cart.map(item => `
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <span>${item.name} x${item.quantity || 1}</span>
+                            <span>${(item.price * (item.quantity || 1)).toFixed(2)} €</span>
+                        </div>
+                    `).join('')}
+                    <hr>
+                    <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 1.2rem;">
+                        <span>Total</span>
+                        <span>${total.toFixed(2)} €</span>
+                    </div>
+                </div>
+            `;
+
+            // Initialize Stripe Elements
+            elements = stripe.elements();
+            card = elements.create('card', {
+                style: {
+                    base: {
+                        fontSize: '16px',
+                        color: '#424770',
+                        '::placeholder': {
+                            color: '#aab7c4',
+                        },
+                    },
+                },
+            });
+            card.mount('#card-element');
+
+            card.on('change', ({error}) => {
+                const displayError = document.getElementById('card-errors');
+                if (error) {
+                    displayError.textContent = error.message;
+                } else {
+                    displayError.textContent = '';
+                }
+            });
+
+            modal.style.display = 'block';
+        }
+
+        // Soumission du paiement
+        document.getElementById('payment-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            const submitButton = document.getElementById('submit-payment');
+            submitButton.disabled = true;
+            submitButton.textContent = 'Traitement...';
+            
+            try {
+                // Créer l'intention de paiement
+                const cartItems = cart.map(item => ({
+                    id: item.id,
+                    quantity: item.quantity || 1
+                }));
+
+                const response = await fetch(`${API_BASE}/create-payment-intent`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        items: cartItems
+                    }),
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Erreur lors de la création du paiement');
+                }
+
+                const {client_secret, payment_intent_id} = await response.json();
+
+                // Confirmer le paiement avec Stripe
+                const {error, paymentIntent} = await stripe.confirmCardPayment(client_secret, {
+                    payment_method: {
+                        card: card,
+                    }
+                });
+
+                if (error) {
+                        throw new Error(error.message);
+} else {
+                    showNotification('Le paiement n\'a pas été complété', 'error');
+                }
+
+            } catch (error) {
+                console.error('Erreur lors du paiement:', error);
+                showNotification(error.message, 'error');
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Payer maintenant';
+                await loadCards(); // Recharger les cartes pour mettre à jour le stock
+                renderCards();
+            }
+        });
+
+        // Interface Admin
+        function openAdmin() {
+            const modal = document.getElementById('adminModal');
+            modal.style.display = 'block';
+            loadAdminData();
+        }
+
+        async function loadAdminData() {
+            await loadAdminCards();
+            await loadOrders();
+            await loadStats();
+        }
+
+        async function loadAdminCards() {
+            const adminCardsList = document.getElementById('adminCardsList');
+            adminCardsList.innerHTML = '';
+
+            cards.forEach(card => {
+                const cardElement = document.createElement('div');
+                cardElement.className = 'admin-card-item';
+                cardElement.innerHTML = `
+                    <div class="admin-card-image">${card.emoji}</div>
+                    <div class="admin-card-info">
+                        <strong>${card.name}</strong><br>
+                        <span style="color: #666;">${card.price.toFixed(2)} € - Stock: ${card.stock} - ${getRarityText(card.rarity)}</span>
+                    </div>
+                    <div class="admin-card-actions">
+                        <button class="btn-primary" onclick="editCard(${card.id})">Éditer</button>
+                        <button class="btn-danger" onclick="deleteCard(${card.id})">Supprimer</button>
+                    </div>
+                `;
+                adminCardsList.appendChild(cardElement);
+            });
+        }
+
+        async function loadOrders() {
+            try {
+                const response = await fetch(`${API_BASE}/orders`);
+                if (response.ok) {
+                    orders = await response.json();
+                    renderOrders();
+                } else {
+                    console.error('Erreur lors du chargement des commandes');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors du chargement des commandes', 'error');
+            }
+        }
+
+        function renderOrders() {
+            const ordersList = document.getElementById('ordersList');
+            ordersList.innerHTML = '';
+
+            if (orders.length === 0) {
+                ordersList.innerHTML = '<p>Aucune commande trouvée</p>';
+                return;
+            }
+
+            // Filtres de commandes
+            const filtersHTML = `
+                <div style="margin-bottom: 1rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <select id="statusFilter" onchange="filterOrders()">
+                        <option value="all">Tous les statuts</option>
+                        <option value="pending">En attente</option>
+                        <option value="processing">En traitement</option>
+                        <option value="shipped">Expédié</option>
+                        <option value="delivered">Livré</option>
+                        <option value="cancelled">Annulé</option>
+                        <option value="refunded">Remboursé</option>
+                    </select>
+                    <input type="date" id="dateFilter" onchange="filterOrders()" />
+                    <button class="btn-primary" onclick="resetOrderFilters()">Réinitialiser</button>
+                </div>
+            `;
+            ordersList.innerHTML = filtersHTML;
+
+            const ordersContainer = document.createElement('div');
+            ordersContainer.id = 'ordersContainer';
+            ordersList.appendChild(ordersContainer);
+
+            renderFilteredOrders();
+        }
+
+        function renderFilteredOrders() {
+            const container = document.getElementById('ordersContainer');
+            const statusFilter = document.getElementById('statusFilter')?.value || 'all';
+            const dateFilter = document.getElementById('dateFilter')?.value || '';
+
+            let filteredOrders = orders;
+
+            if (statusFilter !== 'all') {
+                filteredOrders = filteredOrders.filter(order => order.status === statusFilter);
+            }
+
+            if (dateFilter) {
+                filteredOrders = filteredOrders.filter(order => 
+                    new Date(order.created_at).toDateString() === new Date(dateFilter).toDateString()
+                );
+            }
+
+            container.innerHTML = '';
+
+            filteredOrders.forEach(order => {
+                const orderElement = document.createElement('div');
+                orderElement.style.cssText = `
+                    background: #f8f9fa; 
+                    border-radius: 8px; 
+                    padding: 1rem; 
+                    margin-bottom: 1rem;
+                    border-left: 4px solid ${getStatusColor(order.status)};
+                `;
+
+                orderElement.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div>
+                            <h4>Commande #${order.id}</h4>
+                            <p><strong>Date:</strong> ${new Date(order.created_at).toLocaleDateString('fr-FR')}</p>
+                            <p><strong>Total:</strong> ${order.total.toFixed(2)} €</p>
+                            <p><strong>Payment ID:</strong> ${order.payment_intent_id}</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <select onchange="updateOrderStatus(${order.id}, this.value)" style="margin-bottom: 0.5rem;">
+                                <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>En attente</option>
+                                <option value="processing" ${order.status === 'processing' ? 'selected' : ''}>En traitement</option>
+                                <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>Expédié</option>
+                                <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Livré</option>
+                                <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>Annulé</option>
+                                <option value="refunded" ${order.status === 'refunded' ? 'selected' : ''}>Remboursé</option>
+                            </select>
+                            <div style="margin-top: 0.5rem;">
+                                <span style="padding: 0.3rem 0.6rem; border-radius: 15px; font-size: 0.8rem; background: ${getStatusColor(order.status)}; color: white;">
+                                    ${getStatusText(order.status)}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: white; padding: 1rem; border-radius: 5px; margin-bottom: 1rem;">
+                        <h5>Articles commandés:</h5>
+                        ${order.items.map(item => `
+                            <div style="display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid #eee;">
+                                <span>${item.name} x${item.quantity}</span>
+                                <span>${(item.price * item.quantity).toFixed(2)} €</span>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <label style="display: block; margin-bottom: 0.5rem;"><strong>Note interne:</strong></label>
+                        <textarea 
+                            placeholder="Ajouter une note..." 
+                            onblur="updateOrderNote(${order.id}, this.value)"
+                            style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; resize: vertical;"
+                            rows="2"
+                        >${order.note || ''}</textarea>
+                    </div>
+
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn-primary" onclick="viewOrderDetails(${order.id})">Voir détails</button>
+                        <button class="btn-danger" onclick="deleteOrder(${order.id})">Supprimer</button>
+                    </div>
+                `;
+
+                container.appendChild(orderElement);
+            });
+
+            if (filteredOrders.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">Aucune commande trouvée avec ces filtres</p>';
+            }
+        }
+
+        function getStatusColor(status) {
+            const colors = {
+                pending: '#ffc107',
+                processing: '#17a2b8',
+                shipped: '#007bff',
+                delivered: '#28a745',
+                cancelled: '#6c757d',
+                refunded: '#dc3545'
+            };
+            return colors[status] || '#6c757d';
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                pending: 'En attente',
+                processing: 'En traitement',
+                shipped: 'Expédié',
+                delivered: 'Livré',
+                cancelled: 'Annulé',
+                refunded: 'Remboursé'
+            };
+            return texts[status] || status;
+        }
+
+        async function updateOrderStatus(orderId, newStatus) {
+            try {
+                const response = await fetch(`${API_BASE}/orders/${orderId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: newStatus }),
+                });
+
+                if (response.ok) {
+                    showNotification('Statut mis à jour avec succès');
+                    await loadOrders();
+                } else {
+                    throw new Error('Erreur lors de la mise à jour du statut');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la mise à jour du statut', 'error');
+            }
+        }
+
+        async function updateOrderNote(orderId, note) {
+            try {
+                const response = await fetch(`${API_BASE}/orders/${orderId}/note`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ note: note }),
+                });
+
+                if (response.ok) {
+                    showNotification('Note mise à jour');
+                } else {
+                    throw new Error('Erreur lors de la mise à jour de la note');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la mise à jour de la note', 'error');
+            }
+        }
+
+        function filterOrders() {
+            renderFilteredOrders();
+        }
+
+        function resetOrderFilters() {
+            document.getElementById('statusFilter').value = 'all';
+            document.getElementById('dateFilter').value = '';
+            renderFilteredOrders();
+        }
+
+        async function deleteOrder(orderId) {
+            if (confirm('Êtes-vous sûr de vouloir supprimer cette commande ?')) {
+                try {
+                    const response = await fetch(`${API_BASE}/orders/${orderId}`, {
+                        method: 'DELETE',
+                    });
+
+                    if (response.ok) {
+                        showNotification('Commande supprimée');
+                        await loadOrders();
+                    } else {
+                        throw new Error('Erreur lors de la suppression');
+                    }
+                } catch (error) {
+                    console.error('Erreur:', error);
+                    showNotification('Erreur lors de la suppression', 'error');
+                }
+            }
+        }
+
+        function viewOrderDetails(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (order) {
+                alert(`Détails de la commande #${order.id}\n\nDate: ${new Date(order.created_at).toLocaleString('fr-FR')}\nTotal: ${order.total.toFixed(2)} €\nStatut: ${getStatusText(order.status)}\nPayment ID: ${order.payment_intent_id}\n\nArticles:\n${order.items.map(item => `- ${item.name} x${item.quantity} = ${(item.price * item.quantity).toFixed(2)} €`).join('\n')}`);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats`);
+                if (response.ok) {
+                    const stats = await response.json();
+                    document.getElementById('totalSold').textContent = stats.total_items_sold || 0;
+                    document.getElementById('totalRevenue').textContent = `${(stats.total_revenue || 0).toFixed(2)}€`;
+                    document.getElementById('totalOrders').textContent = stats.total_orders || 0;
+                } else {
+                    console.error('Erreur lors du chargement des statistiques');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors du chargement des statistiques', 'error');
+            }
+        }
+
+        // Gestion des onglets admin
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            // Recharger les données selon l'onglet
+            if (tabName === 'orders') {
+                loadOrders();
+            } else if (tabName === 'stats') {
+                loadStats();
+            }
+        }
+
+        // Gestion des cartes admin
+        document.getElementById('addCardForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            const cardData = {
+                name: document.getElementById('cardName').value,
+                price: parseFloat(document.getElementById('cardPrice').value),
+                rarity: document.getElementById('cardRarity').value,
+                stock: parseInt(document.getElementById('cardStock').value),
+                description: document.getElementById('cardDescription').value,
+                emoji: document.getElementById('cardEmoji').value || '🎮'
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/cards`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(cardData),
+                });
+
+                if (response.ok) {
+                    showNotification('Carte ajoutée avec succès');
+                    await loadCards();
+                    loadAdminCards();
+                    renderCards();
+                    document.getElementById('addCardForm').reset();
+                } else {
+                    throw new Error('Erreur lors de l\'ajout de la carte');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de l\'ajout de la carte', 'error');
+            }
+        });
+
+        async function editCard(cardId) {
+            const card = cards.find(c => c.id === cardId);
+            if (card) {
+                const newName = prompt('Nouveau nom:', card.name);
+                const newPrice = prompt('Nouveau prix:', card.price);
+                const newStock = prompt('Nouveau stock:', card.stock);
+                
+                if (newName !== null && newPrice !== null && newStock !== null) {
+                    try {
+                        const response = await fetch(`${API_BASE}/cards/${cardId}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                name: newName,
+                                price: parseFloat(newPrice),
+                                stock: parseInt(newStock)
+                            }),
+                        });
+
+                        if (response.ok) {
+                            showNotification('Carte modifiée avec succès');
+                            await loadCards();
+                            loadAdminCards();
+                            renderCards();
+                        } else {
+                            throw new Error('Erreur lors de la modification');
+                        }
+                    } catch (error) {
+                        console.error('Erreur:', error);
+                        showNotification('Erreur lors de la modification', 'error');
+                    }
+                }
+            }
+        }
+
+        async function deleteCard(cardId) {
+            if (confirm('Êtes-vous sûr de vouloir supprimer cette carte ?')) {
+                try {
+                    const response = await fetch(`${API_BASE}/cards/${cardId}`, {
+                        method: 'DELETE',
+                    });
+
+                    if (response.ok) {
+                        showNotification('Carte supprimée');
+                        await loadCards();
+                        loadAdminCards();
+                        renderCards();
+                    } else {
+                        throw new Error('Erreur lors de la suppression');
+                    }
+                } catch (error) {
+                    console.error('Erreur:', error);
+                    showNotification('Erreur lors de la suppression', 'error');
+                }
+            }
+        }
+
+        // Gestion des modals
+        function setupModals() {
+            const modals = document.querySelectorAll('.modal');
+            const closeButtons = document.querySelectorAll('.close');
+
+            closeButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    this.closest('.modal').style.display = 'none';
+                });
+            });
+
+            window.addEventListener('click', function(event) {
+                modals.forEach(modal => {
+                    if (event.target === modal) {
+                        modal.style.display = 'none';
+                    }
+                });
+            });
+        }
+
+        // Notifications
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 4000);
+        }
+
+        // Données de test (à remplacer par des vraies données)
+        if (cards.length === 0) {
+            cards = [
+                {
+                    id: 1,
+                    name: "McLovin Légendaire",
+                    price: 25.99,
+                    rarity: "legendary",
+                    stock: 5,
+                    description: "La carte la plus rare de la collection !",
+                    emoji: "👑"
+                },
+                {
+                    id: 2,
+                    name: "Evan Épique",
+                    price: 15.99,
+                    rarity: "epic",
+                    stock: 12,
+                    description: "Evan dans toute sa splendeur",
+                    emoji: "🤓"
+                },
+                {
+                    id: 3,
+                    name: "Seth Rare",
+                    price: 9.99,
+                    rarity: "rare",
+                    stock: 25,
+                    description: "Seth et ses aventures",
+                    emoji: "😂"
+                },
+                {
+                    id: 4,
+                    name: "Fogell Commune",
+                    price: 4.99,
+                    rarity: "common",
+                    stock: 50,
+                    description: "Notre cher Fogell",
+                    emoji: "🤪"
+                }
+            ];
+        }
+
+        // Initialisation au chargement de la page
+        document.addEventListener('DOMContentLoaded', async function() {
+            await initializeStripe();
+            await loadCards();
+            renderCards();
+            updateCartCount();
+            setupModals();
+        });
+    </script>
+</body>
+</html>
