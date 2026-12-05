@@ -23,3 +23,4 @@ export const relationshipLevel = (affection: number, familiarity: number): numbe
   if (score >= 10) return 1;
   return 0;
 };
+export * from './placement.ts';

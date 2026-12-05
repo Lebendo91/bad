@@ -1,0 +1,113 @@
+import { type ActionResult, ACTIVITY_KINDS, type BubbleView, ROOM_IDS } from '@kokoro/shared';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../../context.ts';
+import type { User } from '../../generated/prisma/client.ts';
+import type { LoadedCharacter } from '../../services/CharacterStore.ts';
+import { toCharacterView } from '../../services/views.ts';
+import { parse } from '../errors.ts';
+import { requireUser } from '../session.ts';
+
+const ItemId = z.string().min(1).max(40);
+const RoomId = z.enum(ROOM_IDS);
+const SlotId = z.string().min(1).max(20).nullable();
+const BuyBody = z.object({ itemId: ItemId, quantity: z.number().int().min(1).max(10).default(1) }).strict();
+const PlaceBody = z.object({ itemId: ItemId, roomId: RoomId, slotId: SlotId }).strict();
+const MoveBody = z.object({ objectId: z.string().min(1).max(64), roomId: RoomId, slotId: SlotId }).strict();
+const PickBody = z.object({ objectId: z.string().min(1).max(64) }).strict();
+const DecorBody = z.object({ wallpaper: z.string().max(40).optional(), floor: z.string().max(40).optional() }).strict();
+const GiftBody = z.object({ itemId: ItemId }).strict();
+const InteractBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('pat') }).strict(),
+  z.object({ kind: z.literal('suggest'), activity: z.enum(ACTIVITY_KINDS) }).strict(),
+]);
+
+export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
+  const { characters, world, interactions } = ctx;
+
+  /** État complet après une action : le client remplace son état local par celui-ci. */
+  async function actionResult(user: User, characterId: string, bubble: BubbleView | null, loaded?: LoadedCharacter): Promise<ActionResult> {
+    const current = loaded ?? (await characters.sync(characterId));
+    const [worldView, inventory, account] = await Promise.all([
+      world.world(characterId),
+      world.inventory(user.id),
+      ctx.db.user.findUniqueOrThrow({ where: { id: user.id }, select: { stars: true } }),
+    ]);
+    return { character: toCharacterView(current, ctx.clock.now()), world: worldView, inventory, stars: account.stars, bubble };
+  }
+
+  app.get('/api/world', async (request) => {
+    const user = requireUser(request);
+    const id = await characters.requireIdForUser(user.id);
+    return { world: await world.world(id) };
+  });
+
+  app.get('/api/inventory', async (request) => {
+    const user = requireUser(request);
+    const account = await ctx.db.user.findUniqueOrThrow({ where: { id: user.id }, select: { stars: true } });
+    return { inventory: await world.inventory(user.id), stars: account.stars };
+  });
+
+  app.get('/api/shop', async (request) => {
+    const user = requireUser(request);
+    const id = await characters.requireIdForUser(user.id);
+    return { items: await world.shop(user.id, id) };
+  });
+
+  app.post('/api/shop/buy', async (request) => {
+    const user = requireUser(request);
+    const body = parse(BuyBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    const { stars } = await world.buy(user, id, body.itemId, body.quantity);
+    return { stars, inventory: await world.inventory(user.id) };
+  });
+
+  app.post('/api/world/place', async (request) => {
+    const user = requireUser(request);
+    const body = parse(PlaceBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    await world.place(user, id, body);
+    return actionResult(user, id, null);
+  });
+
+  app.post('/api/world/move', async (request) => {
+    const user = requireUser(request);
+    const body = parse(MoveBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    await world.move(id, body);
+    return actionResult(user, id, null);
+  });
+
+  app.post('/api/world/pickup', async (request) => {
+    const user = requireUser(request);
+    const body = parse(PickBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    await world.pickUp(user, id, body.objectId);
+    return actionResult(user, id, null);
+  });
+
+  app.patch('/api/world/rooms/:roomId', async (request) => {
+    const user = requireUser(request);
+    const { roomId } = parse(z.object({ roomId: RoomId }), request.params);
+    const body = parse(DecorBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    await world.decorate(id, roomId, body);
+    return { world: await world.world(id) };
+  });
+
+  app.post('/api/character/gift', async (request) => {
+    const user = requireUser(request);
+    const body = parse(GiftBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    const outcome = await interactions.gift(user, id, body.itemId);
+    return actionResult(user, id, outcome.bubble, outcome.loaded);
+  });
+
+  app.post('/api/character/interact', async (request) => {
+    const user = requireUser(request);
+    const body = parse(InteractBody, request.body);
+    const id = await characters.requireIdForUser(user.id);
+    const outcome = body.kind === 'pat' ? await interactions.pat(id) : await interactions.suggest(id, body.activity);
+    return actionResult(user, id, outcome.bubble, outcome.loaded);
+  });
+}

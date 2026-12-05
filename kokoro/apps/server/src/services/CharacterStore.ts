@@ -142,6 +142,8 @@ export class CharacterStore {
       { timeout: 20_000 },
     );
     loaded.character.simVersion += 1;
+    // La relation peut avoir été modifiée dans la transaction (cadeau, caresse…) : on la relit.
+    if (extra) loaded.character.relationship = await this.db.relationship.findUnique({ where: { characterId } });
     loaded.loadedObjects = new Map(next.objects.map((o) => [o.id, { ...o }]));
     loaded.state = next;
     return next;

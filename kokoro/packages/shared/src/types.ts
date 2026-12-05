@@ -316,6 +316,26 @@ export interface BubbleView {
   source: 'ai' | 'script';
 }
 
+export interface ShopItemView {
+  itemId: string;
+  price: number;
+  unlockLevel: number;
+  unlocked: boolean;
+  /** Quantité déjà possédée dans l'inventaire. */
+  owned: number;
+}
+
+/** Réponse commune aux actions qui modifient le monde ou le personnage. */
+export interface ActionResult {
+  character: CharacterView;
+  world: WorldView;
+  inventory: InventoryItemView[];
+  stars: number;
+  bubble: BubbleView | null;
+}
+
+export type InteractionKind = 'pat' | 'suggest';
+
 /** Messages poussés par le serveur sur le WebSocket. */
 export type ServerEvent =
   | { type: 'state'; character: CharacterView }

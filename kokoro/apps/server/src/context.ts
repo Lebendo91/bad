@@ -7,6 +7,8 @@ import type { Clock } from './lib/clock.ts';
 import { AuthService } from './services/AuthService.ts';
 import { CharacterService } from './services/CharacterService.ts';
 import { CharacterStore } from './services/CharacterStore.ts';
+import { InteractionService } from './services/InteractionService.ts';
+import { WorldService } from './services/WorldService.ts';
 
 export interface Limits {
   /** Requêtes par minute et par IP, toutes routes confondues. */
@@ -25,16 +27,21 @@ export interface AppContext {
   auth: AuthService;
   memory: MemoryEngine;
   characters: CharacterService;
+  world: WorldService;
+  interactions: InteractionService;
   limits: Limits;
 }
 
 export function createContext(input: { config: AppConfig; db: Db; clock: Clock; ai: GroqProvider; embeddings: EmbeddingProvider; limits: Limits }): AppContext {
   const memory = new MemoryEngine(input.db, input.embeddings);
   const store = new CharacterStore(input.db, memory);
+  const characters = new CharacterService(input.db, input.clock, store, memory);
   return {
     ...input,
     auth: new AuthService(input.db),
     memory,
-    characters: new CharacterService(input.db, input.clock, store, memory),
+    characters,
+    world: new WorldService(input.db, characters),
+    interactions: new InteractionService(input.db, characters, memory),
   };
 }
