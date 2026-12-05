@@ -1,0 +1,61 @@
+@import "@fontsource/m-plus-rounded-1c/latin-400.css";
+@import "@fontsource/m-plus-rounded-1c/latin-500.css";
+@import "@fontsource/m-plus-rounded-1c/latin-700.css";
+@import "@fontsource/m-plus-rounded-1c/latin-800.css";
+@import "tailwindcss";
+
+/* Identité KOKORO : rose pastel, crème, blanc cassé, lavande, bleu ciel, touches pêche. */
+@theme {
+  --font-sans: "M PLUS Rounded 1c", ui-rounded, "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+
+  --color-rose-50: #fff5f8;
+  --color-rose-100: #fce4ec;
+  --color-rose-200: #f8c9d8;
+  --color-rose-300: #f4b6c2;
+  --color-rose-400: #ee93aa;
+  --color-rose-500: #d9708f;
+  --color-cream-50: #fffbf6;
+  --color-cream-100: #fbf3e4;
+  --color-cream-200: #f4e6cc;
+  --color-lavender-100: #efe9fa;
+  --color-lavender-200: #d8ccf0;
+  --color-lavender-300: #b9a5e3;
+  --color-lavender-500: #8a72c4;
+  --color-sky-100: #e3f1fa;
+  --color-sky-200: #c9e4f6;
+  --color-sky-300: #a9d6e5;
+  --color-peach-100: #fde7dc;
+  --color-peach-200: #f9c6a8;
+  --color-peach-300: #f4a98a;
+  --color-ink: #5b4b6b;
+  --color-ink-soft: #8a7a99;
+
+  --radius-bubble: 1.75rem;
+  --shadow-soft: 0 8px 24px -10px rgb(91 75 107 / 0.25);
+  --shadow-float: 0 18px 40px -16px rgb(91 75 107 / 0.35);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-cream-100 font-sans text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-lavender-300);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

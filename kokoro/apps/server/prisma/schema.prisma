@@ -1,0 +1,347 @@
+// Schéma de persistance de KOKORO.
+// Règle d'or : un redémarrage du serveur ne doit jamais réinitialiser la personnalité,
+// les souvenirs ou l'évolution du personnage. Tout l'état de simulation vit ici.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  displayName  String
+  /// Étoiles : monnaie douce gagnée en rendant visite, dépensée en boutique.
+  stars        Int       @default(40)
+  settings     Json
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  /// Dernier jour (YYYY-MM-DD, fuseau de l'utilisateur) où la récompense de visite a été donnée.
+  lastRewardDay String?
+
+  sessions      Session[]
+  characters    Character[]
+  inventory     InventoryItem[]
+  notifications Notification[]
+  aiUsage       AiUsage[]
+
+  @@map("users")
+}
+
+model Session {
+  /// Empreinte SHA-256 du jeton de session (le jeton brut n'est jamais stocké).
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Character {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String?
+  status          String    @default("egg") // egg | alive
+  /// Graine déterministe : rend la simulation reproductible.
+  seed            Int
+  rngCounter      Int       @default(0)
+  appearance      Json
+  identity        Json
+  /// Centres d'intérêt évolutifs (passions).
+  interests       Json
+  /// Habitudes : fréquence des activités par tranche horaire.
+  habits          Json
+  /// État technique de la simulation (cooldowns d'événements spontanés, etc.).
+  simState        Json
+  /// Instant jusqu'auquel la simulation a été calculée.
+  lastSimulatedAt DateTime  @default(now())
+  /// Verrou optimiste : incrémenté à chaque sauvegarde de simulation.
+  simVersion      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  bornAt          DateTime?
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personality    Personality?
+  emotionalState EmotionalState?
+  needs          Needs?
+  relationship   Relationship?
+  world          World?
+  activities     Activity[]
+  memories       Memory[]
+  conversations  Conversation[]
+  events         Event[]
+  notifications  Notification[]
+
+  @@index([userId])
+  @@map("characters")
+}
+
+model Personality {
+  characterId String   @id
+  shyness     Float
+  curiosity   Float
+  kindness    Float
+  humor       Float
+  energy      Float
+  sociability Float
+  creativity  Float
+  sensitivity Float
+  /// Valeurs de naissance : la dérive des traits est bornée autour d'elles.
+  baseline    Json
+  updatedAt   DateTime @updatedAt
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@map("personalities")
+}
+
+model EmotionalState {
+  characterId String   @id
+  joy         Float
+  sadness     Float
+  loneliness  Float
+  excitement  Float
+  fatigue     Float
+  curiosity   Float
+  frustration Float
+  serenity    Float
+  updatedAt   DateTime @updatedAt
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@map("emotional_states")
+}
+
+model Needs {
+  characterId String   @id
+  hunger      Float
+  thirst      Float
+  energy      Float
+  fun         Float
+  social      Float
+  updatedAt   DateTime @updatedAt
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@map("needs")
+}
+
+model Relationship {
+  characterId   String    @id
+  affection     Float     @default(5)
+  trust         Float     @default(5)
+  familiarity   Float     @default(0)
+  totalVisits   Int       @default(0)
+  totalMessages Int       @default(0)
+  giftsReceived Int       @default(0)
+  streakDays    Int       @default(0)
+  lastVisitDay  String?
+  firstMetAt    DateTime  @default(now())
+  lastVisitAt   DateTime?
+  character     Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@map("relationships")
+}
+
+model Activity {
+  id          String    @id @default(cuid())
+  characterId String
+  kind        String
+  roomId      String
+  objectId    String?
+  x           Float
+  /// Trajet précédant l'activité (pièce/position de départ, instants, mode).
+  travel      Json?
+  startedAt   DateTime
+  endsAt      DateTime
+  endedAt     DateTime?
+  status      String    @default("active") // active | done | interrupted
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([characterId, status])
+  @@index([characterId, startedAt])
+  @@map("activities")
+}
+
+model World {
+  id          String    @id @default(cuid())
+  characterId String    @unique
+  createdAt   DateTime  @default(now())
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  rooms       Room[]
+
+  @@map("worlds")
+}
+
+model Room {
+  id        String        @id @default(cuid())
+  worldId   String
+  key       String // bedroom | living | kitchen | garden
+  wallpaper String
+  floor     String
+  world     World         @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  objects   WorldObject[]
+
+  @@unique([worldId, key])
+  @@map("rooms")
+}
+
+/// Objet posé dans une pièce (le « Object » du cahier des charges).
+model WorldObject {
+  id         String    @id @default(cuid())
+  roomId     String
+  itemId     String
+  /// null = objet rangé dans la pièce (hors emplacement visible), toujours utilisable.
+  slotId     String?
+  usesLeft   Int?
+  giftedAt   DateTime?
+  /// Nombre d'utilisations par le personnage (nourrit ses habitudes et ses préférences).
+  timesUsed  Int       @default(0)
+  placedAt   DateTime  @default(now())
+  room       Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, slotId])
+  @@map("world_objects")
+}
+
+/// Inventaire de l'utilisateur : ce qu'il possède et peut offrir ou poser.
+model InventoryItem {
+  id         String   @id @default(cuid())
+  userId     String
+  itemId     String
+  quantity   Int      @default(1)
+  acquiredAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@map("inventory")
+}
+
+model Memory {
+  id             String    @id @default(cuid())
+  characterId    String
+  /// episodic | semantic | personal (la mémoire immédiate n'est pas persistée ici).
+  type           String
+  /// Sous-type : conversation, gift, activity, artwork, discovery, user_fact, preference, opinion, goal, milestone, summary…
+  kind           String
+  content        String
+  importance     Float
+  /// Valence émotionnelle au moment du souvenir (-1..1).
+  valence        Float     @default(0)
+  /// Force du souvenir : renforcée par le rappel, érodée par le temps (consolidation).
+  strength       Float     @default(1)
+  tags           String[]
+  occurredAt     DateTime
+  lastAccessedAt DateTime?
+  accessCount    Int       @default(0)
+  pinned         Boolean   @default(false)
+  archived       Boolean   @default(false)
+  /// Souvenir de synthèse ayant absorbé celui-ci lors d'une consolidation.
+  consolidatedIntoId String?
+  /// Clé de déduplication (ex. fait utilisateur normalisé).
+  dedupeKey      String?
+  createdAt      DateTime  @default(now())
+  character      Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  embedding      MemoryEmbedding?
+
+  @@index([characterId, type, archived])
+  @@index([characterId, occurredAt])
+  @@index([characterId, dedupeKey])
+  @@map("memories")
+}
+
+model MemoryEmbedding {
+  memoryId String                @id
+  model    String
+  vector   Unsupported("vector(256)")
+  memory   Memory                @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@map("memory_embeddings")
+}
+
+model Conversation {
+  id          String    @id @default(cuid())
+  characterId String
+  startedAt   DateTime  @default(now())
+  lastMessageAt DateTime @default(now())
+  /// Résumé glissant des échanges anciens (économie de tokens).
+  summary     String?
+  /// Index du dernier message déjà analysé par l'extraction de souvenirs.
+  extractedUntil DateTime?
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  messages    Message[]
+
+  @@index([characterId, lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           String // user | character | system
+  content        String
+  expression     String?
+  /// Message envoyé à l'initiative du personnage (événement spontané).
+  initiative     Boolean      @default(false)
+  source         String       @default("ai") // ai | script | user
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+/// Journal des événements du monde simulé (cadeaux, interactions, activités marquantes…).
+model Event {
+  id          String    @id @default(cuid())
+  characterId String
+  type        String
+  payload     Json
+  importance  Float     @default(0)
+  occurredAt  DateTime  @default(now())
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([characterId, occurredAt])
+  @@map("events")
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  characterId String
+  kind        String
+  title       String
+  body        String
+  priority    Float     @default(0)
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+/// Suivi de consommation IA (tokens) pour budgéter les appels.
+model AiUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  purpose          String
+  model            String
+  promptTokens     Int
+  completionTokens Int
+  latencyMs        Int
+  ok               Boolean
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("ai_usage")
+}

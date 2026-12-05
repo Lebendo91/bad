@@ -1,0 +1,31 @@
+{
+  "name": "kokoro",
+  "private": true,
+  "version": "0.1.0",
+  "description": "KOKORO — un petit être artificiel qui vit dans son propre petit monde.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:server": "npm run dev -w @kokoro/server",
+    "dev:web": "npm run dev -w @kokoro/web",
+    "build": "npm run build -w @kokoro/web && npm run build -w @kokoro/server",
+    "start": "npm run start -w @kokoro/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @kokoro/web",
+    "db:migrate": "npm run db:migrate -w @kokoro/server",
+    "db:generate": "npm run db:generate -w @kokoro/server"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "typescript": "7.0.2"
+  }
+}
