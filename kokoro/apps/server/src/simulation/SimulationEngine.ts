@@ -180,7 +180,8 @@ function fastForward(state: SimState, to: number): SimState {
   next.needs = { hunger: 70, thirst: 70, energy: 75, fun: 45, social: 20 };
   next.emotions = { ...next.emotions, loneliness: Math.min(1, next.emotions.loneliness + 0.4), joy: Math.max(0, next.emotions.joy - 0.15) };
   next.traits = applyExperience(next.traits, next.baselineTraits, { type: 'absence', days });
-  next.activity = { ...next.activity, travel: null, startedAt: to, endsAt: to, kind: 'idle', objectId: null };
+  // Nouvelle activité (id null) : l'ancienne ligne d'historique sera clôturée à la sauvegarde.
+  next.activity = { ...next.activity, id: null, travel: null, startedAt: to, endsAt: to, kind: 'idle', objectId: null };
   next.lastSimulatedAt = to;
   next.anchorAt = to;
   return next;

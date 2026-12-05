@@ -6,7 +6,27 @@ export type Pronoun = Identity['pronoun'];
 export function agree(pronoun: Pronoun, masculine: string, feminine: string, inclusive?: string): string {
   if (pronoun === 'il') return masculine;
   if (pronoun === 'elle') return feminine;
-  return inclusive ?? `${masculine}·${feminine.startsWith(masculine) ? feminine.slice(masculine.length) : feminine}`;
+  return inclusive ?? inclusiveForm(masculine, feminine);
+}
+
+/**
+ * Forme inclusive construite mot à mot : « curieux de tout » / « curieuse de tout » donne
+ * « curieux·se de tout », « débordant d’imagination » / « débordante… » donne « débordant·e d’imagination ».
+ */
+export function inclusiveForm(masculine: string, feminine: string): string {
+  if (masculine === feminine) return masculine;
+  const mWords = masculine.split(' ');
+  const fWords = feminine.split(' ');
+  if (mWords.length !== fWords.length) return `${masculine} / ${feminine}`;
+  return mWords
+    .map((m, i) => {
+      const f = fWords[i] ?? m;
+      if (m === f) return m;
+      let common = 0;
+      while (common < m.length && common < f.length && m[common] === f[common]) common++;
+      return `${m}·${f.slice(common)}`;
+    })
+    .join(' ');
 }
 
 const IRREGULAR_FEMININE: Record<string, string> = { 'copain·ine': 'copine', 'doux·ce': 'douce' };

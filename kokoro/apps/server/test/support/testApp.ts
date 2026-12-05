@@ -4,10 +4,9 @@ import { HashingEmbeddingProvider } from '../../src/AI/EmbeddingProvider.ts';
 import { GroqProvider, type UsageEntry, type UsageRecorder } from '../../src/AI/GroqProvider.ts';
 import { buildApp } from '../../src/app.ts';
 import type { AiConfig, AppConfig } from '../../src/config.ts';
-import type { AppContext } from '../../src/context.ts';
+import { type AppContext, createContext } from '../../src/context.ts';
 import { createDb, type Db } from '../../src/db.ts';
 import type { Clock } from '../../src/lib/clock.ts';
-import { AuthService } from '../../src/services/AuthService.ts';
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgresql://kokoro:kokoro_dev@localhost:5432/kokoro_test';
 
@@ -80,15 +79,14 @@ export async function createTestApp(options: { ai?: Partial<AiConfig>; clockStar
   };
   const clock = new ManualClock(options.clockStart ?? Date.now());
   const silent = { warn: () => {}, info: () => {} };
-  const ctx: AppContext = {
+  const ctx: AppContext = createContext({
     config,
     db,
     clock,
     ai: new GroqProvider(ai, new MemoryUsage(), silent, undefined, async () => {}),
     embeddings: new HashingEmbeddingProvider(),
-    auth: new AuthService(db),
     limits: { globalPerMinute: 10_000, authPerMinute: 1_000 },
-  };
+  });
   const app = await buildApp(ctx);
   const emails: string[] = [];
   const originalRegister = ctx.auth.register.bind(ctx.auth);

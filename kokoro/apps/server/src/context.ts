@@ -1,9 +1,12 @@
 import type { EmbeddingProvider } from './AI/EmbeddingProvider.ts';
 import type { GroqProvider } from './AI/GroqProvider.ts';
+import { MemoryEngine } from './AI/MemoryEngine.ts';
 import type { AppConfig } from './config.ts';
 import type { Db } from './db.ts';
 import type { Clock } from './lib/clock.ts';
-import type { AuthService } from './services/AuthService.ts';
+import { AuthService } from './services/AuthService.ts';
+import { CharacterService } from './services/CharacterService.ts';
+import { CharacterStore } from './services/CharacterStore.ts';
 
 export interface Limits {
   /** Requêtes par minute et par IP, toutes routes confondues. */
@@ -20,5 +23,18 @@ export interface AppContext {
   ai: GroqProvider;
   embeddings: EmbeddingProvider;
   auth: AuthService;
+  memory: MemoryEngine;
+  characters: CharacterService;
   limits: Limits;
+}
+
+export function createContext(input: { config: AppConfig; db: Db; clock: Clock; ai: GroqProvider; embeddings: EmbeddingProvider; limits: Limits }): AppContext {
+  const memory = new MemoryEngine(input.db, input.embeddings);
+  const store = new CharacterStore(input.db, memory);
+  return {
+    ...input,
+    auth: new AuthService(input.db),
+    memory,
+    characters: new CharacterService(input.db, input.clock, store, memory),
+  };
 }

@@ -111,8 +111,10 @@ const ORIGINS = [
   'a poussé tout doucement dans un œuf couleur pastel, bercé·e par la pluie',
 ];
 
-export function generateIdentity(traits: Traits, interests: Interests, rng: SeededRandom): Identity {
-  const pronoun: Pronoun = rng.pick(['il', 'elle', 'elle', 'il', 'iel'] as const);
+export function generateIdentity(traits: Traits, interests: Interests, rng: SeededRandom, pronounChoice?: Pronoun, name?: string): Identity {
+  // Le tirage est toujours consommé : choisir un pronom ne change pas le reste de l'identité.
+  const drawn: Pronoun = rng.pick(['il', 'elle', 'elle', 'il', 'iel'] as const);
+  const pronoun = pronounChoice ?? drawn;
   const topInterests = (Object.entries(interests) as [InterestTag, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const likes = topInterests.map(([tag]) => rng.pick(INTEREST_LIKES[tag]));
   likes.push(rng.pick(['les câlins', 'le thé à la vanille', 'les chaussettes à pois', 'les bulles de savon']));
@@ -121,7 +123,7 @@ export function generateIdentity(traits: Traits, interests: Interests, rng: Seed
   return {
     ageLabel: `${rng.int(5, 9)} printemps`,
     pronoun,
-    bio: `${resolveInclusive(rng.pick(ORIGINS), pronoun)}. ${temperament}`,
+    bio: `${name ?? subjectPronoun(pronoun)} ${resolveInclusive(rng.pick(ORIGINS), pronoun)}. ${temperament}`,
     likes,
     dislikes,
     dream: rng.pick(DREAMS),
@@ -142,9 +144,10 @@ function pickCatchphrase(traits: Traits, rng: SeededRandom): string {
 export function describeTemperament(traits: Traits, pronoun: Pronoun): string {
   const ranked = (Object.entries(traits) as [TraitKey, number][]).sort((a, b) => Math.abs(b[1] - 0.5) - Math.abs(a[1] - 0.5)).slice(0, 2);
   const parts = ranked.map(([key, value]) => traitAdjective(key, value, pronoun));
-  const subject = pronoun === 'il' ? 'Il' : pronoun === 'elle' ? 'Elle' : 'Iel';
-  return `${subject} est ${parts.join(' et ')}.`;
+  return `${subjectPronoun(pronoun)} est ${parts.join(' et ')}.`;
 }
+
+const subjectPronoun = (pronoun: Pronoun): string => (pronoun === 'il' ? 'Il' : pronoun === 'elle' ? 'Elle' : 'Iel');
 
 export function traitAdjective(key: TraitKey, value: number, pronoun: Pronoun): string {
   const high = value >= 0.5;
@@ -243,3 +246,22 @@ export function speechStyle(traits: Traits): string[] {
 }
 
 const round = (v: number, digits = 3): number => Math.round(v * 10 ** digits) / 10 ** digits;
+
+export interface GeneratedCharacter {
+  traits: Traits;
+  interests: Interests;
+  appearance: Appearance;
+  identity: Identity;
+  /** Position du générateur après la création : la simulation repart de là. */
+  rngCounter: number;
+}
+
+/** Création complète et reproductible d'un personnage à partir de sa graine. */
+export function generateCharacter(seed: number, pronounChoice?: Pronoun, name?: string): GeneratedCharacter {
+  const rng = new SeededRandom(seed, 0);
+  const traits = generateTraits(rng);
+  const interests = generateInterests(traits, rng);
+  const appearance = generateAppearance(rng);
+  const identity = generateIdentity(traits, interests, rng, pronounChoice, name);
+  return { traits, interests, appearance, identity, rngCounter: rng.counter };
+}

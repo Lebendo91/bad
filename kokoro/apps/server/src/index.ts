@@ -3,10 +3,9 @@ import { GroqProvider } from './AI/GroqProvider.ts';
 import { PrismaUsageRecorder } from './AI/PrismaUsageRecorder.ts';
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
-import type { AppContext } from './context.ts';
+import { createContext } from './context.ts';
 import { createDb } from './db.ts';
 import { scaledClock } from './lib/clock.ts';
-import { AuthService } from './services/AuthService.ts';
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
@@ -22,15 +21,14 @@ const bootLog = {
   info: (obj: object, msg: string) => app.log.info(obj, msg),
 };
 
-const ctx: AppContext = {
+const ctx = createContext({
   config,
   db,
   clock: scaledClock(config.timeScale),
   ai: new GroqProvider(config.ai, new PrismaUsageRecorder(db), bootLog),
   embeddings: new HashingEmbeddingProvider(),
-  auth: new AuthService(db),
   limits: { globalPerMinute: 600, authPerMinute: 10 },
-};
+});
 
 const app = await buildApp(ctx, { logger });
 

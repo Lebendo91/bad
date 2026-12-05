@@ -8,6 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import type { AppContext } from './context.ts';
 import { errorHandler, HttpError } from './http/errors.ts';
 import { authRoutes } from './http/routes/auth.ts';
+import { characterRoutes } from './http/routes/character.ts';
 import { readSessionToken } from './http/session.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -69,6 +70,7 @@ export async function buildApp(ctx: AppContext, options: { logger?: FastifyServe
   app.get('/api/ai/status', async () => ctx.ai.status());
 
   await authRoutes(app, ctx);
+  await characterRoutes(app, ctx);
 
   await serveWebApp(app, ctx);
   return app;

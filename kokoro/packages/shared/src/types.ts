@@ -190,6 +190,29 @@ export interface CharacterView {
   serverTime: string;
 }
 
+/** Habitude marquante : activité fréquente à un moment de la journée. */
+export interface HabitView {
+  kind: ActivityKind;
+  label: string;
+  phase: DayPhase;
+  count: number;
+}
+
+export interface ProfileView {
+  temperament: string;
+  traitLabels: Record<TraitKey, string>;
+  passions: InterestTag[];
+  habits: HabitView[];
+  stats: {
+    daysTogether: number;
+    totalMessages: number;
+    giftsReceived: number;
+    memories: number;
+    activitiesDone: number;
+    bornAt: string | null;
+  };
+}
+
 export interface WorldObjectView {
   id: string;
   itemId: string;
@@ -199,12 +222,23 @@ export interface WorldObjectView {
   gifted: boolean;
 }
 
+/** Objet rangé dans une pièce : pas d'emplacement visible, mais toujours utilisable par le personnage. */
+export interface StoredObjectView {
+  id: string;
+  itemId: string;
+  roomId: RoomId;
+  usesLeft: number | null;
+  gifted: boolean;
+}
+
 export interface RoomView {
   id: RoomId;
   name: string;
   wallpaper: string;
   floor: string;
+  /** Objets posés sur un emplacement visible (dessinés dans la scène). */
   objects: WorldObjectView[];
+  stored: StoredObjectView[];
 }
 
 export interface WorldView {
