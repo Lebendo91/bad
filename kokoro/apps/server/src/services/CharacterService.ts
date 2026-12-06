@@ -5,11 +5,11 @@ import type { MemoryEngine, Tx } from '../AI/MemoryEngine.ts';
 import { generateCharacter } from '../AI/PersonalityEngine.ts';
 import type { Db } from '../db.ts';
 import type { Prisma, User } from '../generated/prisma/client.ts';
+import { HttpError } from '../http/errors.ts';
 import type { Clock } from '../lib/clock.ts';
 import { agree, type Pronoun } from '../lib/grammar.ts';
 import { advance } from '../simulation/SimulationEngine.ts';
 import { emptyFlags, type SimActivity, type SimEvent, type SimState } from '../simulation/types.ts';
-import { HttpError } from '../http/errors.ts';
 import { type CharacterStore, type LoadedCharacter, VersionConflictError } from './CharacterStore.ts';
 import { toCharacterView } from './views.ts';
 
@@ -21,9 +21,7 @@ export interface Mutation<T> {
   extra?: (tx: Tx) => Promise<void>;
 }
 
-export interface SyncListener {
-  (characterId: string, loaded: LoadedCharacter, events: SimEvent[]): void;
-}
+export type SyncListener = (characterId: string, loaded: LoadedCharacter, events: SimEvent[]) => void;
 
 const asJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
 const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}' -]{0,19}$/u;
@@ -132,7 +130,16 @@ export class CharacterService {
       const now = this.clock.now();
       const bedX = ROOMS.bedroom.idleSpots[1] ?? 0.55;
       // Premier instant de vie : saluer la personne qui l'a fait éclore.
-      const first: SimActivity = { id: null, kind: 'greet_user', roomId: 'bedroom', objectId: null, x: bedX, travel: null, startedAt: now, endsAt: now + 90_000 };
+      const first: SimActivity = {
+        id: null,
+        kind: 'greet_user',
+        roomId: 'bedroom',
+        objectId: null,
+        x: bedX,
+        travel: null,
+        startedAt: now,
+        endsAt: now + 90_000,
+      };
       const emotions = applyEmotionDeltas(baselineEmotions(gen.traits), { joy: 0.3, excitement: 0.35, curiosity: 0.3, loneliness: -0.2 }, gen.traits);
       await this.db.$transaction(async (tx) => {
         const { count } = await tx.character.updateMany({
@@ -168,7 +175,15 @@ export class CharacterService {
         );
         await this.memory.store(
           characterId,
-          { type: 'semantic', kind: 'user_fact', content: `La personne qui prend soin de moi s'appelle ${user.displayName}.`, importance: 0.9, tags: ['prenom'], occurredAt: new Date(now), dedupeKey: 'user:name' },
+          {
+            type: 'semantic',
+            kind: 'user_fact',
+            content: `La personne qui prend soin de moi s'appelle ${user.displayName}.`,
+            importance: 0.9,
+            tags: ['prenom'],
+            occurredAt: new Date(now),
+            dedupeKey: 'user:name',
+          },
           tx,
         );
       });

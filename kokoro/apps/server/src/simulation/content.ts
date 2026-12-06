@@ -57,7 +57,10 @@ export function activityMemory(kind: ActivityKind, pastLabel: string, itemName: 
       return { text: `J'ai dessiné ${subject}.`, shareKind: 'artwork' };
     }
     case 'read':
-      return { text: itemName ? `J'ai lu « ${itemName} » : l'histoire d'${rng.pick(STORIES)}.` : `J'ai lu l'histoire d'${rng.pick(STORIES)}.`, shareKind: 'story' };
+      return {
+        text: itemName ? `J'ai lu « ${itemName} » : l'histoire d'${rng.pick(STORIES)}.` : `J'ai lu l'histoire d'${rng.pick(STORIES)}.`,
+        shareKind: 'story',
+      };
     case 'cook':
       return { text: `J'ai cuisiné ${rng.pick(DISHES)}.`, shareKind: 'cooking' };
     case 'explore':

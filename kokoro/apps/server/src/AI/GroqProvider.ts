@@ -190,11 +190,27 @@ export class GroqProvider {
         this.consecutiveFailures = 0;
         this.lastAuthFailure = false;
         const result = { ...out, model, latencyMs: Date.now() - started };
-        await this.safeRecord({ userId: req.userId, purpose: req.purpose, model, promptTokens: out.promptTokens, completionTokens: out.completionTokens, latencyMs: result.latencyMs, ok: true });
+        await this.safeRecord({
+          userId: req.userId,
+          purpose: req.purpose,
+          model,
+          promptTokens: out.promptTokens,
+          completionTokens: out.completionTokens,
+          latencyMs: result.latencyMs,
+          ok: true,
+        });
         return result;
       } catch (error) {
         const decision = this.classify(error, attempt, emitted);
-        await this.safeRecord({ userId: req.userId, purpose: req.purpose, model, promptTokens: 0, completionTokens: 0, latencyMs: Date.now() - started, ok: false });
+        await this.safeRecord({
+          userId: req.userId,
+          purpose: req.purpose,
+          model,
+          promptTokens: 0,
+          completionTokens: 0,
+          latencyMs: Date.now() - started,
+          ok: false,
+        });
         if (decision.retryInMs === null) {
           if (decision.countsAsFailure) this.registerFailure();
           this.logger.warn({ purpose: req.purpose, reason: decision.reason, attempt, detail: describe(error) }, 'Appel Groq en échec');
@@ -207,13 +223,22 @@ export class GroqProvider {
     }
   }
 
-  private classify(error: unknown, attempt: number, emitted: boolean): { reason: AiFailureReason; message: string; retryInMs: number | null; countsAsFailure: boolean } {
+  private classify(
+    error: unknown,
+    attempt: number,
+    emitted: boolean,
+  ): { reason: AiFailureReason; message: string; retryInMs: number | null; countsAsFailure: boolean } {
     const canRetry = attempt < this.cfg.maxRetries && !emitted;
     const backoff = Math.min(8_000, 400 * 2 ** attempt) + Math.floor(Math.random() * 250);
     if (error instanceof APIUserAbortError) return { reason: 'aborted', message: 'Requête annulée', retryInMs: null, countsAsFailure: false };
     if (error instanceof APIConnectionError) {
       const timeout = error instanceof APIConnectionTimeoutError;
-      return { reason: timeout ? 'timeout' : 'upstream', message: timeout ? 'Délai dépassé' : 'Groq injoignable', retryInMs: canRetry ? backoff : null, countsAsFailure: true };
+      return {
+        reason: timeout ? 'timeout' : 'upstream',
+        message: timeout ? 'Délai dépassé' : 'Groq injoignable',
+        retryInMs: canRetry ? backoff : null,
+        countsAsFailure: true,
+      };
     }
     if (error instanceof APIError) {
       const status = error.status ?? 0;

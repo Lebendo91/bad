@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AiUnavailableError } from '../../AI/GroqProvider.ts';
 import { MAX_USER_MESSAGE } from '../../AI/ConversationEngine.ts';
+import { AiUnavailableError } from '../../AI/GroqProvider.ts';
 import type { AppContext } from '../../context.ts';
 import { HttpError, parse } from '../errors.ts';
 import { requireUser } from '../session.ts';

@@ -15,7 +15,7 @@ describe('SimulationEngine', () => {
     expect(a.events.length).toBe(b.events.length);
   });
 
-  it('donne le même état final que l\'on calcule d\'un coup ou par petits pas (rattrapage cohérent)', () => {
+  it("donne le même état final que l'on calcule d'un coup ou par petits pas (rattrapage cohérent)", () => {
     const oneShot = advance(makeState(), T0 + 12 * HOUR).state;
     let stepped = makeState();
     for (let t = T0 + 600_000; t <= T0 + 12 * HOUR; t += 600_000) stepped = advance(stepped, t).state;
@@ -102,7 +102,7 @@ describe('SimulationEngine', () => {
     expect(state.traits.shyness).toBeGreaterThan(makeState().traits.shyness);
   });
 
-  it('respecte le fuseau horaire de l\'utilisateur', () => {
+  it("respecte le fuseau horaire de l'utilisateur", () => {
     const tokyo = advance(makeState({ timezone: 'Asia/Tokyo' }), Date.parse('2026-06-02T18:30:00Z')).state; // 3h30 à Tokyo
     expect(localHour(Date.parse('2026-06-02T18:30:00Z'), 'Asia/Tokyo')).toBeCloseTo(3.5);
     expect(tokyo.activity.kind).toBe('sleep');
@@ -110,7 +110,7 @@ describe('SimulationEngine', () => {
 });
 
 describe('Cohérence des siestes', () => {
-  it("ne fait pas la sieste avec une énergie élevée, même avec un tempérament calme", () => {
+  it('ne fait pas la sieste avec une énergie élevée, même avec un tempérament calme', () => {
     const calm = { ...TRAITS_BALANCED, energy: 0.05 };
     for (let seed = 1; seed <= 40; seed++) {
       const state = makeState({ seed, traits: calm, baselineTraits: calm, needs: { hunger: 85, thirst: 85, energy: 90, fun: 70, social: 60 } });

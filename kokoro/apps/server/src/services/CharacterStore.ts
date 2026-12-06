@@ -49,7 +49,14 @@ export class CharacterStore {
   async load(characterId: string, userPresent: boolean): Promise<LoadedCharacter> {
     const character = await this.db.character.findUniqueOrThrow({
       where: { id: characterId },
-      include: { personality: true, emotionalState: true, needs: true, relationship: true, user: true, world: { include: { rooms: { include: { objects: true } } } } },
+      include: {
+        personality: true,
+        emotionalState: true,
+        needs: true,
+        relationship: true,
+        user: true,
+        world: { include: { rooms: { include: { objects: true } } } },
+      },
     });
     const { personality, emotionalState, needs, world, user } = character;
     if (!personality || !emotionalState || !needs || !world) throw new Error(`Personnage incomplet en base : ${characterId}`);
@@ -61,7 +68,15 @@ export class CharacterStore {
     for (const room of world.rooms) {
       roomIds[room.key as RoomId] = room.id;
       for (const o of room.objects) {
-        objects.push({ id: o.id, itemId: o.itemId, roomId: room.key as RoomId, slotId: o.slotId, usesLeft: o.usesLeft, timesUsed: o.timesUsed, giftedAt: o.giftedAt?.getTime() ?? null });
+        objects.push({
+          id: o.id,
+          itemId: o.itemId,
+          roomId: room.key as RoomId,
+          slotId: o.slotId,
+          usesLeft: o.usesLeft,
+          timesUsed: o.timesUsed,
+          giftedAt: o.giftedAt?.getTime() ?? null,
+        });
       }
     }
     objects.sort((a, b) => a.id.localeCompare(b.id));
@@ -157,7 +172,18 @@ export class CharacterStore {
       if (a.id) {
         await tx.activity.updateMany({ where: { id: a.id, characterId }, data: { status: 'done', endedAt: new Date(e.at), endsAt: new Date(a.endsAt) } });
       } else if (a.kind !== 'idle' || e.minutes >= 1) {
-        toCreate.push({ characterId, kind: a.kind, roomId: a.roomId, objectId: a.objectId, x: a.x, travel: a.travel ? asJson(a.travel) : undefined, startedAt: new Date(a.startedAt), endsAt: new Date(a.endsAt), endedAt: new Date(e.at), status: 'done' });
+        toCreate.push({
+          characterId,
+          kind: a.kind,
+          roomId: a.roomId,
+          objectId: a.objectId,
+          x: a.x,
+          travel: a.travel ? asJson(a.travel) : undefined,
+          startedAt: new Date(a.startedAt),
+          endsAt: new Date(a.endsAt),
+          endedAt: new Date(e.at),
+          status: 'done',
+        });
       }
     }
     if (toCreate.length > 0) await tx.activity.createMany({ data: toCreate });
@@ -165,10 +191,25 @@ export class CharacterStore {
     if (!state.activity.id) {
       state.activity.id = randomUUID();
       const a = state.activity;
-      await tx.activity.create({ data: { id: a.id ?? undefined, characterId, kind: a.kind, roomId: a.roomId, objectId: a.objectId, x: a.x, travel: a.travel ? asJson(a.travel) : undefined, startedAt: new Date(a.startedAt), endsAt: new Date(a.endsAt) } });
+      await tx.activity.create({
+        data: {
+          id: a.id ?? undefined,
+          characterId,
+          kind: a.kind,
+          roomId: a.roomId,
+          objectId: a.objectId,
+          x: a.x,
+          travel: a.travel ? asJson(a.travel) : undefined,
+          startedAt: new Date(a.startedAt),
+          endsAt: new Date(a.endsAt),
+        },
+      });
     }
     // Toute autre activité restée « en cours » (interruption, longue absence) est clôturée.
-    await tx.activity.updateMany({ where: { characterId, status: 'active', id: { not: state.activity.id ?? '' } }, data: { status: 'interrupted', endedAt: new Date(state.anchorAt) } });
+    await tx.activity.updateMany({
+      where: { characterId, status: 'active', id: { not: state.activity.id ?? '' } },
+      data: { status: 'interrupted', endedAt: new Date(state.anchorAt) },
+    });
   }
 
   private async writeObjects(tx: Tx, loaded: LoadedCharacter, state: SimState): Promise<void> {
@@ -179,7 +220,17 @@ export class CharacterStore {
       const before = loaded.loadedObjects.get(o.id);
       const roomId = loaded.roomIds[o.roomId];
       if (!before) {
-        await tx.worldObject.create({ data: { id: o.id, roomId, itemId: o.itemId, slotId: o.slotId, usesLeft: o.usesLeft, timesUsed: o.timesUsed, giftedAt: o.giftedAt ? new Date(o.giftedAt) : null } });
+        await tx.worldObject.create({
+          data: {
+            id: o.id,
+            roomId,
+            itemId: o.itemId,
+            slotId: o.slotId,
+            usesLeft: o.usesLeft,
+            timesUsed: o.timesUsed,
+            giftedAt: o.giftedAt ? new Date(o.giftedAt) : null,
+          },
+        });
       } else if (before.usesLeft !== o.usesLeft || before.timesUsed !== o.timesUsed || before.slotId !== o.slotId || before.roomId !== o.roomId) {
         await tx.worldObject.update({ where: { id: o.id }, data: { roomId, slotId: o.slotId, usesLeft: o.usesLeft, timesUsed: o.timesUsed } });
       }
@@ -193,18 +244,41 @@ export class CharacterStore {
         const def = ACTIVITIES[e.activity.kind];
         await this.memory.store(
           characterId,
-          { type: 'episodic', kind: 'activity', content: e.memory, importance: e.importance, valence: 0.3, tags: [e.activity.kind, ...(def.interest ? [def.interest] : [])], occurredAt: new Date(e.at) },
+          {
+            type: 'episodic',
+            kind: 'activity',
+            content: e.memory,
+            importance: e.importance,
+            valence: 0.3,
+            tags: [e.activity.kind, ...(def.interest ? [def.interest] : [])],
+            occurredAt: new Date(e.at),
+          },
           tx,
         );
       } else if (e.type === 'passion_discovered') {
         journal.push({ characterId, type: 'passion_discovered', payload: { interest: e.interest }, importance: 0.8, occurredAt: new Date(e.at) });
         await this.memory.store(
           characterId,
-          { type: 'personal', kind: 'passion', content: PASSION_MEMORY[e.interest], importance: 0.85, valence: 0.7, tags: [e.interest, 'passion'], occurredAt: new Date(e.at), dedupeKey: `passion:${e.interest}` },
+          {
+            type: 'personal',
+            kind: 'passion',
+            content: PASSION_MEMORY[e.interest],
+            importance: 0.85,
+            valence: 0.7,
+            tags: [e.interest, 'passion'],
+            occurredAt: new Date(e.at),
+            dedupeKey: `passion:${e.interest}`,
+          },
           tx,
         );
       } else if (e.type === 'object_depleted') {
-        journal.push({ characterId, type: 'object_depleted', payload: { itemId: e.itemId, itemName: getItem(e.itemId).name }, importance: 0.2, occurredAt: new Date(e.at) });
+        journal.push({
+          characterId,
+          type: 'object_depleted',
+          payload: { itemId: e.itemId, itemName: getItem(e.itemId).name },
+          importance: 0.2,
+          occurredAt: new Date(e.at),
+        });
       }
     }
     if (journal.length > 0) await tx.event.createMany({ data: journal });
@@ -214,7 +288,7 @@ export class CharacterStore {
 const PASSION_MEMORY: Record<keyof Interests, string> = {
   reading: 'Je me suis découvert une vraie passion pour la lecture. Les histoires me font voyager.',
   drawing: 'Le dessin est devenu une passion : je pourrais dessiner pendant des heures.',
-  nature: "Je me sens profondément bien au jardin : la nature est devenue ma passion.",
+  nature: 'Je me sens profondément bien au jardin : la nature est devenue ma passion.',
   music: "La musique me fait vibrer : c'est devenu une passion.",
   cooking: "J'adore cuisiner, c'est devenu une vraie passion !",
   games: 'Jouer est devenu une passion, je ne me lasse pas des parties de ballon.',
@@ -224,4 +298,3 @@ const PASSION_MEMORY: Record<keyof Interests, string> = {
 export function newObjectId(): string {
   return randomUUID();
 }
-

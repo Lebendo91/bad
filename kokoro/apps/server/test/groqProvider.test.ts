@@ -29,7 +29,14 @@ const config = (overrides: Partial<AiConfig> = {}): AiConfig => ({
   ...overrides,
 });
 
-const req = (overrides = {}) => ({ userId: 'u1', purpose: 'test', model: 'chat' as const, messages: [{ role: 'user' as const, content: 'Coucou' }], maxTokens: 50, ...overrides });
+const req = (overrides = {}) => ({
+  userId: 'u1',
+  purpose: 'test',
+  model: 'chat' as const,
+  messages: [{ role: 'user' as const, content: 'Coucou' }],
+  maxTokens: 50,
+  ...overrides,
+});
 const noSleep = async () => {};
 
 beforeAll(async () => {
@@ -41,7 +48,7 @@ afterAll(async () => {
 beforeEach(() => mock.reset());
 
 describe('GroqProvider', () => {
-  it('refuse proprement quand aucune clé n\'est configurée', async () => {
+  it("refuse proprement quand aucune clé n'est configurée", async () => {
     const provider = new GroqProvider(config({ apiKey: undefined }), new MemoryUsage(), silent);
     expect(provider.configured).toBe(false);
     await expect(provider.complete(req())).rejects.toMatchObject({ reason: 'not_configured' });
@@ -90,7 +97,7 @@ describe('GroqProvider', () => {
     expect(mock.requests.length).toBe(3);
   });
 
-  it('ne réessaie pas une clé refusée et signale l\'état dégradé', async () => {
+  it("ne réessaie pas une clé refusée et signale l'état dégradé", async () => {
     mock.queue.push({ kind: 'error', status: 401 });
     const provider = new GroqProvider(config(), new MemoryUsage(), silent, undefined, noSleep);
     await expect(provider.complete(req())).rejects.toMatchObject({ reason: 'auth' });

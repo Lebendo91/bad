@@ -33,7 +33,10 @@ export class WorldService {
   ) {}
 
   async world(characterId: string): Promise<WorldView> {
-    const world = await this.db.world.findUniqueOrThrow({ where: { characterId }, include: { rooms: { include: { objects: { orderBy: { placedAt: 'asc' } } } } } });
+    const world = await this.db.world.findUniqueOrThrow({
+      where: { characterId },
+      include: { rooms: { include: { objects: { orderBy: { placedAt: 'asc' } } } } },
+    });
     return toWorldView(world.rooms);
   }
 
@@ -48,7 +51,13 @@ export class WorldService {
     return Object.values(ITEMS)
       .filter((item) => item.price > 0)
       .sort((a, b) => a.unlockLevel - b.unlockLevel || a.price - b.price)
-      .map((item) => ({ itemId: item.id, price: item.price, unlockLevel: item.unlockLevel, unlocked: level >= item.unlockLevel, owned: owned.get(item.id) ?? 0 }));
+      .map((item) => ({
+        itemId: item.id,
+        price: item.price,
+        unlockLevel: item.unlockLevel,
+        unlocked: level >= item.unlockLevel,
+        owned: owned.get(item.id) ?? 0,
+      }));
   }
 
   /** Achat en étoiles : débit conditionnel (jamais de solde négatif, même en cas de requêtes simultanées). */
@@ -56,7 +65,8 @@ export class WorldService {
     const item = ITEMS[itemId];
     if (!item || item.price <= 0) throw new HttpError(404, 'unknown_item', "Cet objet n'est pas en vente.");
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) throw new HttpError(400, 'invalid_quantity', 'Quantité invalide.');
-    if ((await this.relationshipLevelOf(characterId)) < item.unlockLevel) throw new HttpError(403, 'locked', 'Cet objet se débloque avec une relation plus forte.');
+    if ((await this.relationshipLevelOf(characterId)) < item.unlockLevel)
+      throw new HttpError(403, 'locked', 'Cet objet se débloque avec une relation plus forte.');
     const cost = item.price * quantity;
     return this.db.$transaction(async (tx) => {
       const { count } = await tx.user.updateMany({ where: { id: user.id, stars: { gte: cost } }, data: { stars: { decrement: cost } } });
@@ -79,7 +89,10 @@ export class WorldService {
     await this.characters.mutate(characterId, async (loaded, now) => {
       const state = reanchor(loaded.state, now);
       this.assertPlacement(state, input.itemId, input.roomId, input.slotId, null);
-      state.objects = [...state.objects, { id: randomUUID(), itemId: input.itemId, roomId: input.roomId, slotId: input.slotId, usesLeft: item.uses, timesUsed: 0, giftedAt: null }];
+      state.objects = [
+        ...state.objects,
+        { id: randomUUID(), itemId: input.itemId, roomId: input.roomId, slotId: input.slotId, usesLeft: item.uses, timesUsed: 0, giftedAt: null },
+      ];
       return { state, events: [], result: undefined, extra: (tx) => consumeInventory(tx, user.id, input.itemId) };
     });
   }
@@ -123,10 +136,14 @@ export class WorldService {
 
   async decorate(characterId: string, roomId: RoomId, input: { wallpaper?: string; floor?: string }): Promise<void> {
     const options = ROOM_THEME_OPTIONS[roomId];
-    if (input.wallpaper && !options.wallpapers.includes(input.wallpaper)) throw new HttpError(400, 'invalid_theme', 'Papier peint indisponible pour cette pièce.');
+    if (input.wallpaper && !options.wallpapers.includes(input.wallpaper))
+      throw new HttpError(400, 'invalid_theme', 'Papier peint indisponible pour cette pièce.');
     if (input.floor && !options.floors.includes(input.floor)) throw new HttpError(400, 'invalid_theme', 'Sol indisponible pour cette pièce.');
     const world = await this.db.world.findUniqueOrThrow({ where: { characterId }, select: { id: true } });
-    await this.db.room.update({ where: { worldId_key: { worldId: world.id, key: roomId } }, data: { ...(input.wallpaper ? { wallpaper: input.wallpaper } : {}), ...(input.floor ? { floor: input.floor } : {}) } });
+    await this.db.room.update({
+      where: { worldId_key: { worldId: world.id, key: roomId } },
+      data: { ...(input.wallpaper ? { wallpaper: input.wallpaper } : {}), ...(input.floor ? { floor: input.floor } : {}) },
+    });
   }
 
   private assertPlacement(state: SimState, itemId: string, roomId: RoomId, slotId: string | null, movingId: string | null): void {
@@ -135,7 +152,8 @@ export class WorldService {
     if (slotId === null) return;
     const slot = findSlot(roomId, slotId);
     if (!slot || !slotAccepts(slot, item, roomId)) throw new HttpError(400, 'wrong_slot', "Cet emplacement ne convient pas à l'objet.");
-    if (state.objects.some((o) => o.slotId === slotId && o.roomId === roomId && o.id !== movingId)) throw new HttpError(409, 'slot_taken', 'Cet emplacement est déjà occupé.');
+    if (state.objects.some((o) => o.slotId === slotId && o.roomId === roomId && o.id !== movingId))
+      throw new HttpError(409, 'slot_taken', 'Cet emplacement est déjà occupé.');
   }
 
   private requireMovable(state: SimState, objectId: string): SimObject {

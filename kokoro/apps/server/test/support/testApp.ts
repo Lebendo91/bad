@@ -122,7 +122,12 @@ export async function registerUser(app: FastifyInstance, overrides: { email?: st
     method: 'POST',
     url: '/api/auth/register',
     headers: { origin: WEB_ORIGIN },
-    payload: { email: overrides.email ?? uniqueEmail(), password: overrides.password ?? 'mot-de-passe-solide', displayName: overrides.displayName ?? 'Testeur', timezone: overrides.timezone ?? 'Europe/Paris' },
+    payload: {
+      email: overrides.email ?? uniqueEmail(),
+      password: overrides.password ?? 'mot-de-passe-solide',
+      displayName: overrides.displayName ?? 'Testeur',
+      timezone: overrides.timezone ?? 'Europe/Paris',
+    },
   });
   if (res.statusCode !== 201) throw new Error(`Inscription impossible : ${res.statusCode} ${res.body}`);
   return { cookies: sessionCookie(res), user: res.json().user as { id: string; email: string } };

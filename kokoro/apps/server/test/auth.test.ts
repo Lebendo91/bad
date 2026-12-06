@@ -76,7 +76,7 @@ describe('Comptes et sessions', () => {
     expect(expired.statusCode).toBe(401);
   });
 
-  it('refuse une requête modifiante venant d\'une autre origine', async () => {
+  it("refuse une requête modifiante venant d'une autre origine", async () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/auth/login',
@@ -94,7 +94,7 @@ describe('Comptes et sessions', () => {
     expect(ok.json().user.settings).toMatchObject({ timezone: 'Asia/Tokyo', notificationFrequency: 'rare', sound: true });
   });
 
-  it('expose l\'état de santé sans détail sensible', async () => {
+  it("expose l'état de santé sans détail sensible", async () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/health' });
     expect(res.json()).toEqual({ ok: true, database: true, ai: { configured: false, degraded: false } });
     expect(res.headers['x-content-type-options']).toBe('nosniff');

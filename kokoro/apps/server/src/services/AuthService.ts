@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { hash, verify } from '@node-rs/argon2';
 import type { UserSettings, UserView } from '@kokoro/shared';
+import { hash, verify } from '@node-rs/argon2';
 import type { Db } from '../db.ts';
 import type { User } from '../generated/prisma/client.ts';
 import { isValidTimeZone } from '../lib/clock.ts';

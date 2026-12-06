@@ -4,9 +4,9 @@ import {
   type Appearance,
   type CharacterView,
   type Identity,
+  RELATIONSHIP_TITLES,
   ROOM_LIST,
   type RoomView,
-  RELATIONSHIP_TITLES,
   relationshipLevel,
   type WorldView,
 } from '@kokoro/shared';
@@ -33,7 +33,13 @@ export function toActivityView(a: SimActivity, pronoun: SimState['pronoun']): Ac
     startedAt: new Date(a.startedAt).toISOString(),
     endsAt: new Date(a.endsAt).toISOString(),
     travel: a.travel
-      ? { fromRoom: a.travel.fromRoom, fromX: a.travel.fromX, departAt: new Date(a.travel.departAt).toISOString(), arriveAt: new Date(a.travel.arriveAt).toISOString(), mode: a.travel.mode }
+      ? {
+          fromRoom: a.travel.fromRoom,
+          fromX: a.travel.fromX,
+          departAt: new Date(a.travel.departAt).toISOString(),
+          arriveAt: new Date(a.travel.arriveAt).toISOString(),
+          mode: a.travel.mode,
+        }
       : null,
   };
 }
@@ -78,7 +84,9 @@ export function toCharacterView(loaded: LoadedCharacter, now: number): Character
   };
 }
 
-export function toWorldView(rooms: (Room & { objects: { id: string; itemId: string; slotId: string | null; usesLeft: number | null; giftedAt: Date | null }[] })[]): WorldView {
+export function toWorldView(
+  rooms: (Room & { objects: { id: string; itemId: string; slotId: string | null; usesLeft: number | null; giftedAt: Date | null }[] })[],
+): WorldView {
   const byKey = new Map(rooms.map((r) => [r.key, r]));
   return {
     rooms: ROOM_LIST.map((def) => {
@@ -92,7 +100,9 @@ export function toWorldView(rooms: (Room & { objects: { id: string; itemId: stri
         objects: objects
           .filter((o): o is typeof o & { slotId: string } => o.slotId !== null)
           .map((o) => ({ id: o.id, itemId: o.itemId, roomId: def.id, slotId: o.slotId, usesLeft: o.usesLeft, gifted: o.giftedAt !== null })),
-        stored: objects.filter((o) => o.slotId === null).map((o) => ({ id: o.id, itemId: o.itemId, roomId: def.id, usesLeft: o.usesLeft, gifted: o.giftedAt !== null })),
+        stored: objects
+          .filter((o) => o.slotId === null)
+          .map((o) => ({ id: o.id, itemId: o.itemId, roomId: def.id, usesLeft: o.usesLeft, gifted: o.giftedAt !== null })),
       } satisfies RoomView;
     }),
   };

@@ -1,4 +1,4 @@
-import { STARTER_PLACEMENTS, getItem, ROOMS, type RoomId, type Traits } from '@kokoro/shared';
+import { getItem, ROOMS, type RoomId, STARTER_PLACEMENTS, type Traits } from '@kokoro/shared';
 import { baselineEmotions } from '../../src/AI/EmotionEngine.ts';
 import { emptyFlags, type SimObject, type SimState } from '../../src/simulation/types.ts';
 

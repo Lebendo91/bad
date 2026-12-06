@@ -1,6 +1,6 @@
 import type { InterestTag, MemoryType, MemoryView, ProfileView, TraitKey, UserSettings } from '@kokoro/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError } from '../lib/api.ts';
+import { ApiError, api } from '../lib/api.ts';
 import { useApp } from '../lib/store.ts';
 import { Button, Chip, ErrorText } from '../ui/kit.tsx';
 
@@ -193,7 +193,11 @@ export function SettingsPanel() {
       <ErrorText>{error}</ErrorText>
       <label className="flex flex-col gap-1 font-bold">
         Fréquence des petits messages spontanés
-        <select className="rounded-2xl bg-white px-4 py-2 font-medium" value={user.settings.notificationFrequency} onChange={(e) => update({ notificationFrequency: e.target.value as UserSettings['notificationFrequency'] })}>
+        <select
+          className="rounded-2xl bg-white px-4 py-2 font-medium"
+          value={user.settings.notificationFrequency}
+          onChange={(e) => update({ notificationFrequency: e.target.value as UserSettings['notificationFrequency'] })}
+        >
           <option value="off">Jamais</option>
           <option value="rare">Rarement</option>
           <option value="normal">Normalement</option>

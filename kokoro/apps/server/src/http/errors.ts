@@ -1,5 +1,5 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { AiUnavailableError } from '../AI/GroqProvider.ts';
 import { AuthError } from '../services/AuthService.ts';
 
@@ -40,7 +40,10 @@ export function errorHandler(error: FastifyError | Error, request: FastifyReques
   const status = (error as FastifyError).statusCode;
   if (status && status >= 400 && status < 500) {
     // Erreurs de Fastify lui-même (JSON mal formé, limite de débit…) : messages sans détail interne.
-    void reply.status(status).send({ error: (error as FastifyError).code ?? 'bad_request', message: status === 429 ? 'Trop de requêtes, réessaie dans un instant.' : 'Requête invalide' });
+    void reply.status(status).send({
+      error: (error as FastifyError).code ?? 'bad_request',
+      message: status === 429 ? 'Trop de requêtes, réessaie dans un instant.' : 'Requête invalide',
+    });
     return;
   }
   request.log.error({ err: error }, 'Erreur interne');

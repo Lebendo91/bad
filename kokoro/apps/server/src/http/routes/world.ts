@@ -1,10 +1,10 @@
-import { type ActionResult, ACTIVITY_KINDS, type BubbleView, ROOM_IDS } from '@kokoro/shared';
+import { ACTIVITY_KINDS, type ActionResult, type BubbleView, ROOM_IDS } from '@kokoro/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { GiftReactionCategory } from '../../AI/EmotionEngine.ts';
 import type { AppContext } from '../../context.ts';
-import { agree, type Pronoun } from '../../lib/grammar.ts';
 import type { User } from '../../generated/prisma/client.ts';
+import { agree, type Pronoun } from '../../lib/grammar.ts';
 import type { LoadedCharacter } from '../../services/CharacterStore.ts';
 import { toCharacterView } from '../../services/views.ts';
 import { parse } from '../errors.ts';

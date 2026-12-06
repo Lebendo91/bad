@@ -4,8 +4,8 @@ import {
   type EmotionKey,
   type Emotions,
   type Expression,
-  type ItemDef,
   type Interests,
+  type ItemDef,
   type MoodView,
   type Needs,
   type Traits,
@@ -74,13 +74,26 @@ export function computeMood(emotions: Emotions, pronoun: Pronoun): MoodView {
     -1,
     Math.min(
       1,
-      emotions.joy * 1.1 + emotions.serenity * 0.5 + emotions.excitement * 0.3 + emotions.curiosity * 0.15 -
-        emotions.sadness * 1.1 - emotions.loneliness * 0.7 - emotions.frustration * 0.9 - emotions.fatigue * 0.3 - 0.35,
+      emotions.joy * 1.1 +
+        emotions.serenity * 0.5 +
+        emotions.excitement * 0.3 +
+        emotions.curiosity * 0.15 -
+        emotions.sadness * 1.1 -
+        emotions.loneliness * 0.7 -
+        emotions.frustration * 0.9 -
+        emotions.fatigue * 0.3 -
+        0.35,
     ),
   );
   const arousal = clamp01(emotions.excitement * 0.5 + emotions.frustration * 0.3 + emotions.curiosity * 0.2 + emotions.joy * 0.2 - emotions.fatigue * 0.3);
   const dominant = dominantEmotion(emotions);
-  return { valence: round(valence), arousal: round(arousal), dominant, expression: expressionFor(emotions, dominant), label: moodLabel(dominant, emotions, pronoun) };
+  return {
+    valence: round(valence),
+    arousal: round(arousal),
+    dominant,
+    expression: expressionFor(emotions, dominant),
+    label: moodLabel(dominant, emotions, pronoun),
+  };
 }
 
 function dominantEmotion(emotions: Emotions): EmotionKey {

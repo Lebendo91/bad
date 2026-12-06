@@ -1,10 +1,15 @@
 import { ITEMS } from '@kokoro/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appraiseGift } from '../src/AI/EmotionEngine.ts';
-import { createTestApp, registerUser, type TestApp, WEB_ORIGIN } from './support/testApp.ts';
 import { TRAITS_BALANCED } from './support/fixtures.ts';
+import { createTestApp, registerUser, type TestApp, WEB_ORIGIN } from './support/testApp.ts';
 
 const MIN = 60_000;
+const item = (id: string) => {
+  const def = ITEMS[id];
+  if (!def) throw new Error(`Objet inconnu du catalogue : ${id}`);
+  return def;
+};
 /** 2026-06-01 10:00 à Paris : le personnage est éveillé. */
 const START = Date.parse('2026-06-01T08:00:00Z');
 
@@ -39,12 +44,12 @@ describe('Boutique et inventaire', () => {
     expect((await send('POST', '/api/shop/buy', cookies, { itemId: 'telescope' })).statusCode).toBe(403);
 
     const buy = await send('POST', '/api/shop/buy', cookies, { itemId: 'cat_poster', quantity: 2 });
-    expect(buy.json().stars).toBe(40 - 2 * ITEMS.cat_poster!.price);
+    expect(buy.json().stars).toBe(40 - 2 * item('cat_poster').price);
 
     // Achats simultanés : le solde ne devient jamais négatif.
     const results = await Promise.all(Array.from({ length: 5 }, () => send('POST', '/api/shop/buy', cookies, { itemId: 'onigiri' })));
     const ok = results.filter((r) => r.statusCode === 200).length;
-    expect(ok).toBe(Math.floor(20 / ITEMS.onigiri!.price));
+    expect(ok).toBe(Math.floor(20 / item('onigiri').price));
     expect(results.filter((r) => r.statusCode === 402)).toHaveLength(5 - ok);
     const inv = (await get('/api/inventory', cookies)).json();
     expect(inv.stars).toBeGreaterThanOrEqual(0);
@@ -53,7 +58,7 @@ describe('Boutique et inventaire', () => {
 });
 
 describe('Aménagement du monde', () => {
-  it("pose, déplace, range et reprend un objet en respectant les emplacements", async () => {
+  it('pose, déplace, range et reprend un objet en respectant les emplacements', async () => {
     const { cookies } = await hatched();
     await send('POST', '/api/shop/buy', cookies, { itemId: 'cat_poster' });
     expect((await send('POST', '/api/world/place', cookies, { itemId: 'cat_poster', roomId: 'bedroom', slotId: 'b-floor3' })).statusCode).toBe(400);
@@ -69,7 +74,12 @@ describe('Aménagement du monde', () => {
     expect((await send('POST', '/api/world/place', cookies, { itemId: 'cat_poster', roomId: 'living', slotId: 'l-wall1' })).statusCode).toBe(409);
 
     const stored = await send('POST', '/api/world/move', cookies, { objectId: poster.id, roomId: 'bedroom', slotId: null });
-    expect(stored.json().world.rooms.find((r: { id: string }) => r.id === 'bedroom').stored.map((o: { id: string }) => o.id)).toContain(poster.id);
+    expect(
+      stored
+        .json()
+        .world.rooms.find((r: { id: string }) => r.id === 'bedroom')
+        .stored.map((o: { id: string }) => o.id),
+    ).toContain(poster.id);
     const back = await send('POST', '/api/world/pickup', cookies, { objectId: poster.id });
     expect(back.json().inventory.find((i: { itemId: string }) => i.itemId === 'cat_poster').quantity).toBe(1);
 
@@ -125,20 +135,34 @@ describe('Cadeaux et interactions', () => {
     const { character, world } = res.json();
     expect(character.interests.reading).toBeGreaterThan(before.interests.reading);
     if (res.json().bubble.expression !== 'thinking') expect(character.activity.kind).toBe('read');
-    const gifted = world.rooms.flatMap((r: { objects: { gifted: boolean; itemId: string }[] }) => r.objects).find((o: { itemId: string; gifted: boolean }) => o.itemId === 'manga_volume' && o.gifted);
+    const gifted = world.rooms
+      .flatMap((r: { objects: { gifted: boolean; itemId: string }[] }) => r.objects)
+      .find((o: { itemId: string; gifted: boolean }) => o.itemId === 'manga_volume' && o.gifted);
     expect(gifted).toBeDefined();
     // Un cadeau appartient au personnage : on ne peut pas le reprendre.
     expect((await send('POST', '/api/world/pickup', cookies, { objectId: gifted.id })).statusCode).toBe(409);
   });
 
   it("la réaction dépend de la personnalité, et l'effet des cadeaux s'émousse", () => {
-    const item = ITEMS.plush_bunny!;
+    const bunny = item('plush_bunny');
     const interests = { reading: 0.3, drawing: 0.3, nature: 0.3, music: 0.3, cooking: 0.3, games: 0.5, stars: 0.3 };
-    const shy = appraiseGift(item, { traits: { ...TRAITS_BALANCED, shyness: 0.85, sociability: 0.3 }, interests, familiarity: 5, alreadyOwned: 0, giftsToday: 0 });
-    const outgoing = appraiseGift(item, { traits: { ...TRAITS_BALANCED, shyness: 0.2, sociability: 0.85 }, interests, familiarity: 5, alreadyOwned: 0, giftsToday: 0 });
+    const shy = appraiseGift(bunny, {
+      traits: { ...TRAITS_BALANCED, shyness: 0.85, sociability: 0.3 },
+      interests,
+      familiarity: 5,
+      alreadyOwned: 0,
+      giftsToday: 0,
+    });
+    const outgoing = appraiseGift(bunny, {
+      traits: { ...TRAITS_BALANCED, shyness: 0.2, sociability: 0.85 },
+      interests,
+      familiarity: 5,
+      alreadyOwned: 0,
+      giftsToday: 0,
+    });
     expect(shy.category).toBe('shy');
     expect(outgoing.category).toBe('delighted');
-    const tired = appraiseGift(item, { traits: TRAITS_BALANCED, interests, familiarity: 5, alreadyOwned: 2, giftsToday: 5 });
+    const tired = appraiseGift(bunny, { traits: TRAITS_BALANCED, interests, familiarity: 5, alreadyOwned: 2, giftsToday: 5 });
     expect(tired.affectionGain).toBeLessThan(outgoing.affectionGain / 2);
   });
 

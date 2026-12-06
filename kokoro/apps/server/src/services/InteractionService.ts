@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { ACTIVITIES, type ActivityKind, type BubbleView, type ItemDef, ITEMS, ROOMS, type RoomId, slotAccepts } from '@kokoro/shared';
-import { appraiseGift, applyEmotionDeltas, type GiftAppraisal } from '../AI/EmotionEngine.ts';
+import { ACTIVITIES, type ActivityKind, type BubbleView, ITEMS, type ItemDef, ROOMS, type RoomId, slotAccepts } from '@kokoro/shared';
 import { buildCandidates, isSleepTime } from '../AI/DecisionEngine.ts';
+import { applyEmotionDeltas, appraiseGift, type GiftAppraisal } from '../AI/EmotionEngine.ts';
 import type { MemoryEngine } from '../AI/MemoryEngine.ts';
 import { applyExperience } from '../AI/PersonalityEngine.ts';
 import type { Db } from '../db.ts';
@@ -77,7 +77,9 @@ export class InteractionService {
       if (firstUse) ({ state, events } = interrupt(state, now, { kind: firstUse, objectId: object.id }));
 
       const rng = new SeededRandom(state.seed, state.rngCounter);
-      const bubble = sleeping ? patBark(state.traits, true, false, rng) : giftBark(item, appraisal.category, state.traits, state.pronoun, rng, appraisal.expression, appraisal.reaction);
+      const bubble = sleeping
+        ? patBark(state.traits, true, false, rng)
+        : giftBark(item, appraisal.category, state.traits, state.pronoun, rng, appraisal.expression, appraisal.reaction);
       state.rngCounter = rng.counter;
 
       const valence = appraisal.category === 'lukewarm' ? 0.1 : appraisal.category === 'delighted' ? 0.8 : 0.5;
@@ -91,7 +93,15 @@ export class InteractionService {
             where: { characterId },
             data: { affection: state.affection, trust: { increment: 0.3 }, familiarity: { increment: 0.5 }, giftsReceived: { increment: 1 } },
           });
-          await tx.event.create({ data: { characterId, type: 'gift', payload: { itemId, category: appraisal.category, appeal: appraisal.appeal }, importance: 0.4 + appraisal.appeal * 0.4, occurredAt: new Date(now) } });
+          await tx.event.create({
+            data: {
+              characterId,
+              type: 'gift',
+              payload: { itemId, category: appraisal.category, appeal: appraisal.appeal },
+              importance: 0.4 + appraisal.appeal * 0.4,
+              occurredAt: new Date(now),
+            },
+          });
           await this.memory.store(
             characterId,
             {
@@ -118,7 +128,8 @@ export class InteractionService {
       const last = state.flags.cooldowns.pat ?? 0;
       const tooMuch = now - last < PAT_COOLDOWN_MS;
       if (sleeping) state.emotions = applyEmotionDeltas(state.emotions, { serenity: 0.03 }, state.traits);
-      else if (tooMuch) state.emotions = applyEmotionDeltas(state.emotions, state.traits.sociability < 0.45 ? { frustration: 0.05 } : { joy: 0.01 }, state.traits);
+      else if (tooMuch)
+        state.emotions = applyEmotionDeltas(state.emotions, state.traits.sociability < 0.45 ? { frustration: 0.05 } : { joy: 0.01 }, state.traits);
       else state.emotions = applyEmotionDeltas(state.emotions, { joy: 0.05, loneliness: -0.07, serenity: 0.03 }, state.traits);
       const affectionGain = sleeping || tooMuch ? 0 : 0.2;
       state.affection = clamp(state.affection + affectionGain, 0, 100);
@@ -130,7 +141,8 @@ export class InteractionService {
         state,
         events: [],
         result: bubble,
-        extra: affectionGain > 0 ? async (tx) => void (await tx.relationship.update({ where: { characterId }, data: { affection: state.affection } })) : undefined,
+        extra:
+          affectionGain > 0 ? async (tx) => void (await tx.relationship.update({ where: { characterId }, data: { affection: state.affection } })) : undefined,
       };
     });
     return { bubble: result, loaded };
@@ -159,7 +171,9 @@ export class InteractionService {
         }
       }
       const barkRng = new SeededRandom(state.seed, Math.max(state.rngCounter, rng.counter));
-      const bubble = isAsleep(current.state, now) ? patBark(state.traits, true, false, barkRng) : suggestionBark(accepted, state.traits, state.pronoun, barkRng);
+      const bubble = isAsleep(current.state, now)
+        ? patBark(state.traits, true, false, barkRng)
+        : suggestionBark(accepted, state.traits, state.pronoun, barkRng);
       state.rngCounter = barkRng.counter;
       return { state, events, result: { bubble, accepted } };
     });

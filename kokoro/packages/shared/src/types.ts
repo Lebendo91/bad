@@ -6,29 +6,11 @@ export type NeedKey = (typeof NEED_KEYS)[number];
 /** 100 = besoin totalement satisfait, 0 = besoin criant. */
 export type Needs = Record<NeedKey, number>;
 
-export const EMOTION_KEYS = [
-  'joy',
-  'sadness',
-  'loneliness',
-  'excitement',
-  'fatigue',
-  'curiosity',
-  'frustration',
-  'serenity',
-] as const;
+export const EMOTION_KEYS = ['joy', 'sadness', 'loneliness', 'excitement', 'fatigue', 'curiosity', 'frustration', 'serenity'] as const;
 export type EmotionKey = (typeof EMOTION_KEYS)[number];
 export type Emotions = Record<EmotionKey, number>;
 
-export const TRAIT_KEYS = [
-  'shyness',
-  'curiosity',
-  'kindness',
-  'humor',
-  'energy',
-  'sociability',
-  'creativity',
-  'sensitivity',
-] as const;
+export const TRAIT_KEYS = ['shyness', 'curiosity', 'kindness', 'humor', 'energy', 'sociability', 'creativity', 'sensitivity'] as const;
 export type TraitKey = (typeof TRAIT_KEYS)[number];
 export type Traits = Record<TraitKey, number>;
 

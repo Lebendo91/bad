@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
     outDir: 'dist',
     rollupOptions: {
       // La galerie d'animations est un outil de développement : elle n'est pas livrée.
-      input: command === 'build' ? { main: resolve(__dirname, 'index.html') } : undefined,
+      input: command === 'build' ? { main: resolve(import.meta.dirname, 'index.html') } : undefined,
     },
   },
   test: {

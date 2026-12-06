@@ -40,7 +40,15 @@ const MAX_CONTENT = 400;
 const CANDIDATES = 30;
 
 export function toMemoryView(m: Memory): MemoryView {
-  return { id: m.id, type: m.type as MemoryType, kind: m.kind, content: m.content, importance: m.importance, occurredAt: m.occurredAt.toISOString(), pinned: m.pinned };
+  return {
+    id: m.id,
+    type: m.type as MemoryType,
+    kind: m.kind,
+    content: m.content,
+    importance: m.importance,
+    occurredAt: m.occurredAt.toISOString(),
+    pinned: m.pinned,
+  };
 }
 
 export class MemoryEngine {
@@ -58,7 +66,12 @@ export class MemoryEngine {
       if (existing) {
         const updated = await tx.memory.update({
           where: { id: existing.id },
-          data: { content, importance: Math.max(existing.importance, importance), occurredAt: input.occurredAt, strength: Math.min(2, existing.strength + 0.3) },
+          data: {
+            content,
+            importance: Math.max(existing.importance, importance),
+            occurredAt: input.occurredAt,
+            strength: Math.min(2, existing.strength + 0.3),
+          },
         });
         if (existing.content !== content) await this.writeEmbedding(tx, updated.id, content);
         return updated;
@@ -96,7 +109,11 @@ export class MemoryEngine {
    * combinant pertinence, importance, récence, force du souvenir et épinglage.
    * Les souvenirs rappelés sont renforcés (comme un vrai rappel).
    */
-  async recall(characterId: string, query: string, options: { limit?: number; now: Date; types?: MemoryType[]; reinforce?: boolean }): Promise<RecalledMemory[]> {
+  async recall(
+    characterId: string,
+    query: string,
+    options: { limit?: number; now: Date; types?: MemoryType[]; reinforce?: boolean },
+  ): Promise<RecalledMemory[]> {
     const limit = options.limit ?? 6;
     const types = options.types ?? ['episodic', 'semantic', 'personal'];
     const vector = toPgVector(await this.embeddings.embed(query));

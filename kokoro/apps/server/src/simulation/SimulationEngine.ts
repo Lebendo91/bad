@@ -1,9 +1,9 @@
 import { ACTIVITIES, type ActivityKind, BASE_NEED_RATES, getItem, INTEREST_TAGS, NEED_KEYS, type Needs } from '@kokoro/shared';
-import { applyEmotionDeltas, evolveEmotions } from '../AI/EmotionEngine.ts';
 import { chooseNextActivity } from '../AI/DecisionEngine.ts';
+import { applyEmotionDeltas, evolveEmotions } from '../AI/EmotionEngine.ts';
 import { applyExperience } from '../AI/PersonalityEngine.ts';
 import { dayPhaseAt, localHour } from '../lib/clock.ts';
-import { SeededRandom, clamp } from '../lib/rng.ts';
+import { clamp, SeededRandom } from '../lib/rng.ts';
 import { activityMemory } from './content.ts';
 import type { Habits, SimActivity, SimEvent, SimState } from './types.ts';
 
@@ -200,11 +200,17 @@ function bumpHabit(habits: Habits, kind: ActivityKind, phase: number): Habits {
 
 /** Les intérêts non pratiqués s'estompent très lentement (sans jamais disparaître). */
 function decayInterests(state: SimState, minutes: number): void {
-  const k = 1 - 0.0004 * Math.min(minutes, 120) / 30;
+  const k = 1 - (0.0004 * Math.min(minutes, 120)) / 30;
   const interests = { ...state.interests };
   for (const tag of INTEREST_TAGS) interests[tag] = round(Math.max(0.05, interests[tag] * k));
   state.interests = interests;
 }
 
-const roundNeeds = (n: Needs): Needs => ({ hunger: round(n.hunger, 2), thirst: round(n.thirst, 2), energy: round(n.energy, 2), fun: round(n.fun, 2), social: round(n.social, 2) });
+const roundNeeds = (n: Needs): Needs => ({
+  hunger: round(n.hunger, 2),
+  thirst: round(n.thirst, 2),
+  energy: round(n.energy, 2),
+  fun: round(n.fun, 2),
+  social: round(n.social, 2),
+});
 const round = (v: number, digits = 4): number => Math.round(v * 10 ** digits) / 10 ** digits;

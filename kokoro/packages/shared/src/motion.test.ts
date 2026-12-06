@@ -12,7 +12,7 @@ describe('trajets dans la maison', () => {
     expect(d).toBeCloseTo(0.54 + 1.08 + 0.54);
   });
 
-  it('court plus vite qu\'il ne marche', () => {
+  it("court plus vite qu'il ne marche", () => {
     const walk = planTravel('bedroom', 0.2, 'garden', 0.5, 'walk');
     const run = planTravel('bedroom', 0.2, 'garden', 0.5, 'run');
     expect(run.durationMs).toBeLessThan(walk.durationMs);

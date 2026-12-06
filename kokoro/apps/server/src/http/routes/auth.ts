@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../../context.ts';
-import { readSettings, toUserView } from '../../services/AuthService.ts';
 import { isValidTimeZone } from '../../lib/clock.ts';
+import { readSettings, toUserView } from '../../services/AuthService.ts';
 import { parse } from '../errors.ts';
 import { clearSessionCookie, requireUser, setSessionCookie } from '../session.ts';
 

@@ -9,8 +9,8 @@ import type { AppContext } from './context.ts';
 import { errorHandler, HttpError } from './http/errors.ts';
 import { authRoutes } from './http/routes/auth.ts';
 import { characterRoutes } from './http/routes/character.ts';
-import { worldRoutes } from './http/routes/world.ts';
 import { chatRoutes } from './http/routes/chat.ts';
+import { worldRoutes } from './http/routes/world.ts';
 import { readSessionToken } from './http/session.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

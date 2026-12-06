@@ -4,14 +4,14 @@ import {
   type HairStyle,
   type Identity,
   INTEREST_TAGS,
-  type InterestTag,
   type Interests,
+  type InterestTag,
   TRAIT_KEYS,
   type TraitKey,
   type Traits,
 } from '@kokoro/shared';
 import { agree, type Pronoun, resolveInclusive } from '../lib/grammar.ts';
-import { SeededRandom, clamp } from '../lib/rng.ts';
+import { clamp, SeededRandom } from '../lib/rng.ts';
 
 /**
  * Système de personnalité : les traits sont des valeurs numériques (0..1) générées à la
@@ -93,7 +93,15 @@ const INTEREST_LIKES: Record<InterestTag, string[]> = {
   stars: ['les étoiles filantes', 'la lune toute ronde', 'inventer des constellations'],
 };
 
-const DISLIKES = ['le bruit de l’orage', 'les épinards', 'se réveiller trop tôt', 'les araignées', 'attendre', 'avoir froid aux pieds', 'les chaussettes mouillées'];
+const DISLIKES = [
+  'le bruit de l’orage',
+  'les épinards',
+  'se réveiller trop tôt',
+  'les araignées',
+  'attendre',
+  'avoir froid aux pieds',
+  'les chaussettes mouillées',
+];
 const DREAMS = [
   'voir une aurore boréale',
   'écrire son propre livre d’histoires',

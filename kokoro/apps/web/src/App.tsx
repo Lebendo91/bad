@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from './lib/api.ts';
+import { ApiError, api } from './lib/api.ts';
 import { useApp } from './lib/store.ts';
 import { AuthScreen } from './screens/AuthScreen.tsx';
 import { HatchScreen } from './screens/HatchScreen.tsx';

@@ -29,7 +29,7 @@ export function inclusiveForm(masculine: string, feminine: string): string {
     .join(' ');
 }
 
-const IRREGULAR_FEMININE: Record<string, string> = { 'copain·ine': 'copine', 'doux·ce': 'douce' };
+const IRREGULAR_FEMININE: Record<string, string> = { copain·ine: 'copine', doux·ce: 'douce' };
 
 /** Remplace les formes inclusives « ·e », « ·se », etc. d'un texte de catalogue selon le pronom. */
 export function resolveInclusive(text: string, pronoun: Pronoun): string {

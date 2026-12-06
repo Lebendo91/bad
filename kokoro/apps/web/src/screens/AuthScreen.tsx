@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { api, ApiError } from '../lib/api.ts';
+import { ApiError, api } from '../lib/api.ts';
 import { useApp } from '../lib/store.ts';
 import { Button, Card, ErrorText, Field } from '../ui/kit.tsx';
 

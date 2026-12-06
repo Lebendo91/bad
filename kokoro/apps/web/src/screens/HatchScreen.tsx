@@ -1,7 +1,7 @@
 import type { CharacterView } from '@kokoro/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { type FormEvent, useState } from 'react';
-import { api, ApiError } from '../lib/api.ts';
+import { ApiError, api } from '../lib/api.ts';
 import { useApp } from '../lib/store.ts';
 import { Button, Card, Chip, ErrorText, Field } from '../ui/kit.tsx';
 
@@ -90,8 +90,18 @@ export function HatchScreen() {
                 <legend className="mb-1 text-sm font-bold text-ink-soft">Pour parler de ce petit être, on dira…</legend>
                 <div className="flex gap-2">
                   {PRONOUNS.map((p) => (
-                    <label key={p.value} className={`flex-1 cursor-pointer rounded-full px-3 py-2 text-center font-bold transition ${pronoun === p.value ? 'bg-lavender-300 text-white' : 'bg-lavender-100'}`}>
-                      <input type="radio" name="pronoun" value={p.value} checked={pronoun === p.value} onChange={() => setPronoun(p.value)} className="sr-only" />
+                    <label
+                      key={p.value}
+                      className={`flex-1 cursor-pointer rounded-full px-3 py-2 text-center font-bold transition ${pronoun === p.value ? 'bg-lavender-300 text-white' : 'bg-lavender-100'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="pronoun"
+                        value={p.value}
+                        checked={pronoun === p.value}
+                        onChange={() => setPronoun(p.value)}
+                        className="sr-only"
+                      />
                       {p.label}
                     </label>
                   ))}
@@ -113,7 +123,12 @@ function Egg({ cracks, color, spot }: { cracks: number; color: string; spot: str
   return (
     <svg width="180" height="220" viewBox="0 0 180 220" role="img" aria-hidden>
       <ellipse cx="90" cy="206" rx="52" ry="8" fill="#5b4b6b" opacity="0.12" />
-      <path d="M90 8 C 140 8, 168 100, 164 140 C 160 186, 128 204, 90 204 C 52 204, 20 186, 16 140 C 12 100, 40 8, 90 8 Z" fill="#fffbf6" stroke="#f4b6c2" strokeWidth="4" />
+      <path
+        d="M90 8 C 140 8, 168 100, 164 140 C 160 186, 128 204, 90 204 C 52 204, 20 186, 16 140 C 12 100, 40 8, 90 8 Z"
+        fill="#fffbf6"
+        stroke="#f4b6c2"
+        strokeWidth="4"
+      />
       <circle cx="62" cy="78" r="12" fill={spot} opacity="0.55" />
       <circle cx="118" cy="120" r="16" fill={color} opacity="0.45" />
       <circle cx="70" cy="150" r="9" fill={color} opacity="0.4" />

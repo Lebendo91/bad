@@ -1,4 +1,4 @@
-import type { ActivityKind, Emotions, InterestTag, Interests, Needs, RoomId, Traits } from '@kokoro/shared';
+import type { ActivityKind, Emotions, Interests, InterestTag, Needs, RoomId, Traits } from '@kokoro/shared';
 import type { Pronoun } from '../lib/grammar.ts';
 
 export interface SimObject {

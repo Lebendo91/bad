@@ -54,7 +54,13 @@ export class MockGroqServer {
 
   private async route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method === 'GET' && req.url === '/openai/v1/models') {
-      return json(res, 200, { object: 'list', data: [{ id: 'mock-chat', object: 'model' }, { id: 'mock-fast', object: 'model' }] });
+      return json(res, 200, {
+        object: 'list',
+        data: [
+          { id: 'mock-chat', object: 'model' },
+          { id: 'mock-fast', object: 'model' },
+        ],
+      });
     }
     if (req.method !== 'POST' || req.url !== '/openai/v1/chat/completions') return json(res, 404, { error: { message: 'not found' } });
     const raw = await readBody(req);
@@ -85,7 +91,10 @@ export class MockGroqServer {
       res.write(`data: ${JSON.stringify(chunk(body.model, { content: piece }, null))}\n\n`);
       await new Promise((r) => setTimeout(r, 5));
     }
-    const final = { ...chunk(body.model, {}, 'stop'), x_groq: { id: 'mock', usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: promptTokens + completionTokens } } };
+    const final = {
+      ...chunk(body.model, {}, 'stop'),
+      x_groq: { id: 'mock', usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: promptTokens + completionTokens } },
+    };
     res.write(`data: ${JSON.stringify(final)}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
@@ -93,7 +102,13 @@ export class MockGroqServer {
 }
 
 function chunk(model: string, delta: { content?: string }, finish: string | null) {
-  return { id: 'mock-chunk', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta, finish_reason: finish }] };
+  return {
+    id: 'mock-chunk',
+    object: 'chat.completion.chunk',
+    created: Math.floor(Date.now() / 1000),
+    model,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  };
 }
 
 /** Réponse par défaut : clairement marquée comme factice. */

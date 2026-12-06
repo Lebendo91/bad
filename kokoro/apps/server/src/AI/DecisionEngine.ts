@@ -7,9 +7,9 @@ import {
   getItem,
   NEED_KEYS,
   type NeedKey,
+  planTravel,
   ROOMS,
   type RoomId,
-  planTravel,
 } from '@kokoro/shared';
 import { dayPhaseAt, localHour, msUntilLocalHour } from '../lib/clock.ts';
 import { clamp, type SeededRandom } from '../lib/rng.ts';
@@ -146,7 +146,11 @@ function objectAppeal(state: SimState, o: SimObject): number {
 
 /** Où se place le personnage pour utiliser un objet. */
 export function standingX(o: SimObject, kind: ActivityKind): number {
-  const slot = o.slotId ? Object.values(ROOMS).flatMap((r) => r.slots).find((s) => s.id === o.slotId) : undefined;
+  const slot = o.slotId
+    ? Object.values(ROOMS)
+        .flatMap((r) => r.slots)
+        .find((s) => s.id === o.slotId)
+    : undefined;
   if (!slot) return ROOMS[o.roomId].idleSpots[0] ?? 0.5;
   if (kind === 'sleep' || (kind === 'nap' && o.itemId === 'bed') || o.itemId === 'sofa') return slot.x;
   if (o.itemId === 'kitchen_table') return slot.x - 0.06;

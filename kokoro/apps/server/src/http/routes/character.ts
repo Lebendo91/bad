@@ -10,7 +10,11 @@ import { HttpError, parse } from '../errors.ts';
 import { requireUser } from '../session.ts';
 
 const HatchBody = z.object({ name: z.string().max(40), pronoun: z.enum(['il', 'elle', 'iel']).optional() }).strict();
-const MemoriesQuery = z.object({ type: z.enum(['episodic', 'semantic', 'personal']).optional(), before: z.iso.datetime().optional(), limit: z.coerce.number().int().min(1).max(100).optional() });
+const MemoriesQuery = z.object({
+  type: z.enum(['episodic', 'semantic', 'personal']).optional(),
+  before: z.iso.datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
 const PinBody = z.object({ pinned: z.boolean() }).strict();
 
 export async function characterRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {

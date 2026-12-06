@@ -11,13 +11,29 @@ import type { SeededRandom } from '../lib/rng.ts';
 
 const script = (text: string, expression: Expression, reaction: AnimationKey | null): BubbleView => ({ text, expression, reaction, source: 'script' });
 
-export function giftBark(item: ItemDef, category: GiftReactionCategory, traits: Traits, pronoun: Pronoun, rng: SeededRandom, expression: Expression, reaction: AnimationKey): BubbleView {
+export function giftBark(
+  item: ItemDef,
+  category: GiftReactionCategory,
+  traits: Traits,
+  pronoun: Pronoun,
+  rng: SeededRandom,
+  expression: Expression,
+  reaction: AnimationKey,
+): BubbleView {
   const name = item.name.toLowerCase();
   const lines: Record<GiftReactionCategory, string[]> = {
-    delighted: [`Waaah ! ${capitalize(article(item))} ${name} ?! C'est trop bien, merci !!`, `Non ?! Pour moi ? Je suis trop ${agree(pronoun, 'content', 'contente', 'content·e')} !`, `Kyaa ! J'en rêvais ! Merci, merci, merci !`],
+    delighted: [
+      `Waaah ! ${capitalize(article(item))} ${name} ?! C'est trop bien, merci !!`,
+      `Non ?! Pour moi ? Je suis trop ${agree(pronoun, 'content', 'contente', 'content·e')} !`,
+      `Kyaa ! J'en rêvais ! Merci, merci, merci !`,
+    ],
     happy: [`Oh, ${article(item)} ${name} ! C'est gentil, merci.`, `Merci beaucoup ! Je vais en prendre soin.`, `C'est pour moi ? Ça me fait plaisir !`],
     shy: [`Euh… c'est… pour moi ? M-merci…`, `Oh… *rougit* … c'est vraiment gentil…`, `Je… je sais pas quoi dire… merci…`],
-    lukewarm: [`Oh. ${capitalize(article(item))} ${name}. Merci… je crois ?`, `Hmm… c'est curieux, ça. Je vais voir ce que je peux en faire.`, `Ah… merci. C'est… original !`],
+    lukewarm: [
+      `Oh. ${capitalize(article(item))} ${name}. Merci… je crois ?`,
+      `Hmm… c'est curieux, ça. Je vais voir ce que je peux en faire.`,
+      `Ah… merci. C'est… original !`,
+    ],
   };
   let pool = lines[category];
   if (category === 'delighted' && traits.humor > 0.65) pool = [...pool, `Attends, tu lis dans mes pensées ou quoi ?! Merci !`];
@@ -42,7 +58,11 @@ export function suggestionBark(accepted: boolean, traits: Traits, pronoun: Prono
       : script(rng.pick([`D'accord, pourquoi pas…`, `Mmh, oui, ça me dit bien.`]), 'content', null);
   }
   return traits.kindness > 0.6
-    ? script(rng.pick([`Pas maintenant… plus tard, peut-être ?`, `Mmh, je n'en ai pas trop envie là, ${agree(pronoun, 'désolé', 'désolée', 'désolé·e')}…`]), 'thinking', 'think')
+    ? script(
+        rng.pick([`Pas maintenant… plus tard, peut-être ?`, `Mmh, je n'en ai pas trop envie là, ${agree(pronoun, 'désolé', 'désolée', 'désolé·e')}…`]),
+        'thinking',
+        'think',
+      )
     : script(rng.pick([`Nan, pas envie.`, `Bof… une autre fois.`]), 'bored', null);
 }
 

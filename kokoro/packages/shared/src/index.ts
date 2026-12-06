@@ -1,8 +1,8 @@
-export * from './types.ts';
-export * from './motion.ts';
-export * from './catalog/rooms.ts';
-export * from './catalog/items.ts';
 export * from './catalog/activities.ts';
+export * from './catalog/items.ts';
+export * from './catalog/rooms.ts';
+export * from './motion.ts';
+export * from './types.ts';
 
 /** Titres de relation, indexés par niveau (0..5). */
 export const RELATIONSHIP_TITLES = [

@@ -26,7 +26,7 @@ async function hatched(name = 'Mochi', pronoun: 'il' | 'elle' | 'iel' = 'elle') 
 }
 
 describe('Naissance du personnage', () => {
-  it("adopte un œuf avec un monde et un inventaire de départ (idempotent)", async () => {
+  it('adopte un œuf avec un monde et un inventaire de départ (idempotent)', async () => {
     const { cookies, user } = await registerUser(t.app);
     expect((await get('/api/character', cookies)).json()).toEqual({ character: null });
     const first = await send('POST', '/api/character/adopt', cookies);
@@ -34,11 +34,17 @@ describe('Naissance du personnage', () => {
     const again = await send('POST', '/api/character/adopt', cookies);
     expect(again.json().character.id).toBe(first.json().character.id);
 
-    const world = await t.ctx.db.world.findFirstOrThrow({ where: { characterId: first.json().character.id }, include: { rooms: { include: { objects: true } } } });
+    const world = await t.ctx.db.world.findFirstOrThrow({
+      where: { characterId: first.json().character.id },
+      include: { rooms: { include: { objects: true } } },
+    });
     expect(world.rooms.map((r) => r.key).sort()).toEqual(['bedroom', 'garden', 'kitchen', 'living']);
     expect(world.rooms.flatMap((r) => r.objects)).toHaveLength(12);
     const inventory = await t.ctx.db.inventoryItem.findMany({ where: { userId: user.id }, orderBy: { itemId: 'asc' } });
-    expect(inventory.map((i) => [i.itemId, i.quantity])).toEqual([['manga_volume', 1], ['onigiri', 2]]);
+    expect(inventory.map((i) => [i.itemId, i.quantity])).toEqual([
+      ['manga_volume', 1],
+      ['onigiri', 2],
+    ]);
   });
 
   it('fait éclore le personnage avec son prénom et son pronom', async () => {
@@ -124,14 +130,34 @@ describe('Vie dans le temps et persistance', () => {
   it('rappelle les souvenirs pertinents sans renvoyer toute la mémoire', async () => {
     t.clock.current = START;
     const { character } = await hatched('Yuki');
-    await t.ctx.memory.store(character.id, { type: 'semantic', kind: 'user_fact', content: "L'utilisateur adore les fraises et le thé vert.", importance: 0.7, occurredAt: new Date(START), dedupeKey: 'user:food' });
-    await t.ctx.memory.store(character.id, { type: 'episodic', kind: 'activity', content: "J'ai observé les étoiles filantes au jardin.", importance: 0.5, occurredAt: new Date(START) });
+    await t.ctx.memory.store(character.id, {
+      type: 'semantic',
+      kind: 'user_fact',
+      content: "L'utilisateur adore les fraises et le thé vert.",
+      importance: 0.7,
+      occurredAt: new Date(START),
+      dedupeKey: 'user:food',
+    });
+    await t.ctx.memory.store(character.id, {
+      type: 'episodic',
+      kind: 'activity',
+      content: "J'ai observé les étoiles filantes au jardin.",
+      importance: 0.5,
+      occurredAt: new Date(START),
+    });
     const recalled = await t.ctx.memory.recall(character.id, 'Tu aimes les fraises ?', { now: new Date(START), limit: 2 });
     expect(recalled[0]?.memory.content).toContain('fraises');
     expect(recalled.length).toBeLessThanOrEqual(2);
 
     // Déduplication : le même fait renforce le souvenir au lieu de le dupliquer.
-    await t.ctx.memory.store(character.id, { type: 'semantic', kind: 'user_fact', content: "L'utilisateur adore les fraises.", importance: 0.6, occurredAt: new Date(START), dedupeKey: 'user:food' });
+    await t.ctx.memory.store(character.id, {
+      type: 'semantic',
+      kind: 'user_fact',
+      content: "L'utilisateur adore les fraises.",
+      importance: 0.6,
+      occurredAt: new Date(START),
+      dedupeKey: 'user:food',
+    });
     expect(await t.ctx.db.memory.count({ where: { characterId: character.id, dedupeKey: 'user:food' } })).toBe(1);
   });
 
