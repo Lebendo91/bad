@@ -275,6 +275,17 @@ export interface MessageView {
   expression: Expression | null;
   createdAt: string;
   initiative: boolean;
+  /** 'ai' = réponse générée, 'script' = réaction écrite à l'avance (IA absente ou indisponible). */
+  source: 'ai' | 'script' | 'user';
+}
+
+/** Résultat d'un échange de conversation (fin du flux SSE). */
+export interface ChatTurnView {
+  userMessage: MessageView;
+  reply: MessageView;
+  character: CharacterView;
+  /** Raison pour laquelle l'IA n'a pas répondu (null si elle a répondu). */
+  aiFailure: string | null;
 }
 
 export interface NotificationView {

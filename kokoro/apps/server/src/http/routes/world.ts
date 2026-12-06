@@ -1,7 +1,9 @@
 import { type ActionResult, ACTIVITY_KINDS, type BubbleView, ROOM_IDS } from '@kokoro/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { GiftReactionCategory } from '../../AI/EmotionEngine.ts';
 import type { AppContext } from '../../context.ts';
+import { agree, type Pronoun } from '../../lib/grammar.ts';
 import type { User } from '../../generated/prisma/client.ts';
 import type { LoadedCharacter } from '../../services/CharacterStore.ts';
 import { toCharacterView } from '../../services/views.ts';
@@ -21,6 +23,21 @@ const InteractBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pat') }).strict(),
   z.object({ kind: z.literal('suggest'), activity: z.enum(ACTIVITY_KINDS) }).strict(),
 ]);
+
+/** Réaction intérieure transmise au modèle, accordée selon le pronom du personnage. */
+function giftFeeling(category: GiftReactionCategory, pronoun: Pronoun): string {
+  const g = (m: string, f: string) => agree(pronoun, m, f);
+  switch (category) {
+    case 'delighted':
+      return `tu es ${g('fou', 'folle')} de joie, ça te plaît énormément`;
+    case 'happy':
+      return 'ça te fait vraiment plaisir';
+    case 'shy':
+      return `tu es très ${g('touché', 'touchée')} mais ${g('intimidé', 'intimidée')}, tu rougis`;
+    case 'lukewarm':
+      return `tu ne sais pas trop quoi en penser, ce n'est pas trop ton truc, mais tu restes ${g('poli', 'polie')}`;
+  }
+}
 
 export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { characters, world, interactions } = ctx;
@@ -100,7 +117,11 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const body = parse(GiftBody, request.body);
     const id = await characters.requireIdForUser(user.id);
     const outcome = await interactions.gift(user, id, body.itemId);
-    return actionResult(user, id, outcome.bubble, outcome.loaded);
+    const situation = outcome.sleeping
+      ? `Tu dors. ${user.displayName} dépose doucement un cadeau près de toi : « ${outcome.item.name} ».`
+      : `${user.displayName} vient de t'offrir un cadeau : « ${outcome.item.name} » (${outcome.item.description}). Ta réaction intérieure : ${giftFeeling(outcome.appraisal.category, outcome.loaded.state.pronoun)}.`;
+    const bubble = outcome.sleeping ? outcome.bubble : await ctx.conversation.react(user, outcome.loaded, situation, outcome.bubble);
+    return actionResult(user, id, bubble, outcome.loaded);
   });
 
   app.post('/api/character/interact', async (request) => {

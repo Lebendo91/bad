@@ -92,7 +92,12 @@ describe('Cadeaux et interactions', () => {
   it('un onigiri offert est mangé tout de suite et nourrit vraiment', async () => {
     const { cookies, characterId } = await hatched();
     t.clock.advance(5 * 60 * MIN);
-    const before = (await get('/api/character', cookies)).json().character;
+    let before = (await get('/api/character', cookies)).json().character;
+    // Un cadeau offert pendant une sieste attend le réveil : on offre l'onigiri à un personnage éveillé.
+    for (let i = 0; i < 12 && ['nap', 'sleep'].includes(before.activity.kind); i++) {
+      t.clock.advance(15 * MIN);
+      before = (await get('/api/character', cookies)).json().character;
+    }
     const res = await send('POST', '/api/character/gift', cookies, { itemId: 'onigiri' });
     expect(res.statusCode).toBe(200);
     const { character, bubble, inventory } = res.json();
@@ -105,7 +110,8 @@ describe('Cadeaux et interactions', () => {
 
     t.clock.advance(40 * MIN);
     const fed = (await get('/api/character', cookies)).json().character;
-    expect(fed.needs.hunger).toBeGreaterThan(before.needs.hunger);
+    // Manger apporte bien plus que ce que la faim fait perdre en 40 minutes (≈ 5 points).
+    expect(fed.needs.hunger).toBeGreaterThanOrEqual(Math.min(95, character.needs.hunger + 25));
     // Consommé : l'objet a disparu du monde.
     expect(await t.ctx.db.worldObject.count({ where: { id: onigiri.id } })).toBe(0);
     const memory = await t.ctx.db.memory.findFirst({ where: { characterId, kind: 'gift' } });

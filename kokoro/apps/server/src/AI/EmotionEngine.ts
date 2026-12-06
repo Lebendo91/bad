@@ -125,7 +125,7 @@ function moodLabel(dominant: EmotionKey, emotions: Emotions, pronoun: Pronoun): 
     case 'joy':
       return emotions.joy > 0.75 ? g('Rayonnant', 'Rayonnante') : g('Joyeux', 'Joyeuse');
     case 'excitement':
-      return g('Tout excité', 'Tout excitée');
+      return g('Tout excité', 'Toute excitée');
     case 'sadness':
       return g('Un peu triste', 'Un peu triste');
     case 'loneliness':

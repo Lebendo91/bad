@@ -28,6 +28,7 @@ const ctx = createContext({
   ai: new GroqProvider(config.ai, new PrismaUsageRecorder(db), bootLog),
   embeddings: new HashingEmbeddingProvider(),
   limits: { globalPerMinute: 600, authPerMinute: 10 },
+  logger: bootLog,
 });
 
 const app = await buildApp(ctx, { logger });

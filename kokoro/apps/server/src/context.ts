@@ -1,5 +1,7 @@
 import type { EmbeddingProvider } from './AI/EmbeddingProvider.ts';
-import type { GroqProvider } from './AI/GroqProvider.ts';
+import { ContextBuilder } from './AI/ContextBuilder.ts';
+import { ConversationEngine } from './AI/ConversationEngine.ts';
+import type { GroqProvider, ProviderLogger } from './AI/GroqProvider.ts';
 import { MemoryEngine } from './AI/MemoryEngine.ts';
 import type { AppConfig } from './config.ts';
 import type { Db } from './db.ts';
@@ -29,19 +31,22 @@ export interface AppContext {
   characters: CharacterService;
   world: WorldService;
   interactions: InteractionService;
+  conversation: ConversationEngine;
   limits: Limits;
 }
 
-export function createContext(input: { config: AppConfig; db: Db; clock: Clock; ai: GroqProvider; embeddings: EmbeddingProvider; limits: Limits }): AppContext {
+export function createContext(input: { config: AppConfig; db: Db; clock: Clock; ai: GroqProvider; embeddings: EmbeddingProvider; limits: Limits; logger: ProviderLogger }): AppContext {
   const memory = new MemoryEngine(input.db, input.embeddings);
   const store = new CharacterStore(input.db, memory);
   const characters = new CharacterService(input.db, input.clock, store, memory);
+  const { logger, ...rest } = input;
   return {
-    ...input,
+    ...rest,
     auth: new AuthService(input.db),
     memory,
     characters,
     world: new WorldService(input.db, characters),
     interactions: new InteractionService(input.db, characters, memory),
+    conversation: new ConversationEngine(input.db, input.ai, new ContextBuilder(input.db, memory), memory, characters, input.clock, logger),
   };
 }

@@ -86,6 +86,7 @@ export async function createTestApp(options: { ai?: Partial<AiConfig>; clockStar
     ai: new GroqProvider(ai, new MemoryUsage(), silent, undefined, async () => {}),
     embeddings: new HashingEmbeddingProvider(),
     limits: { globalPerMinute: 10_000, authPerMinute: 1_000 },
+    logger: silent,
   });
   const app = await buildApp(ctx);
   const emails: string[] = [];
