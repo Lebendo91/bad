@@ -319,18 +319,20 @@ function paintAtEasel(t: number, ctx: ClipContext): Pose {
   const s = ctx.reduced ? 0 : t;
   // Petites touches régulières, avec un temps de recul toutes les 6 secondes.
   const stepBack = !ctx.reduced && t % 6 > 5 ? 1 : 0;
+  // Bras levé vers la toile et tendu au maximum : les bras du chibi sont courts, et la toile est
+  // plus haute que l'épaule. Le pinceau prolonge le geste jusqu'à la toile.
   return pose({
     turn: 0.55,
-    armR: -1.25 + 0.16 * Math.sin(s * 7) - 0.25 * stepBack,
-    armStretchR: 0.88 + 0.06 * Math.cos(s * 9),
+    armR: -2.0 + 0.14 * Math.sin(s * 7) + 0.3 * stepBack,
+    armStretchR: 1.15 + 0.05 * Math.cos(s * 9),
     armL: 0.55,
     armStretchL: 0.7,
-    lean: 0.05 - 0.05 * stepBack,
-    headTilt: 0.06 + 0.05 * stepBack,
+    lean: 0.08 - 0.08 * stepBack,
+    headTilt: 0.04 + 0.05 * stepBack,
     lookX: 4,
-    lookY: -1 + 2 * stepBack,
+    lookY: -3 + 2 * stepBack,
     breathe: 1 + 0.01 * osc(t, 3.2),
-    props: [{ key: 'brush', attach: 'handR', rot: -0.9 }],
+    props: [{ key: 'brush', attach: 'handR', rot: -1.5 }],
   });
 }
 

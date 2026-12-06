@@ -154,7 +154,9 @@ export function standingX(o: SimObject, kind: ActivityKind): number {
   if (!slot) return ROOMS[o.roomId].idleSpots[0] ?? 0.5;
   if (kind === 'sleep' || (kind === 'nap' && o.itemId === 'bed') || o.itemId === 'sofa') return slot.x;
   if (o.itemId === 'kitchen_table') return slot.x - 0.06;
-  const offset = slot.x > 0.82 ? -0.08 : 0.08;
+  // Au chevalet, un peu plus de recul : la toile qui se remplit reste visible à côté du personnage.
+  const gap = o.itemId === 'easel' ? 0.12 : 0.08;
+  const offset = slot.x > 0.82 ? -gap : gap;
   return clamp(slot.x + offset, 0.06, 0.94);
 }
 
