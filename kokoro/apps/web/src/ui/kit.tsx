@@ -27,7 +27,11 @@ export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
   return (
     <label htmlFor={id} className="flex flex-col gap-1 text-sm font-bold text-ink-soft">
       {label}
-      <input id={id} {...props} className="rounded-2xl border-2 border-lavender-100 bg-white px-4 py-2.5 text-base font-medium text-ink outline-none focus:border-lavender-300" />
+      <input
+        id={id}
+        {...props}
+        className="rounded-2xl border-2 border-lavender-100 bg-white px-4 py-2.5 text-base font-medium text-ink outline-none focus:border-lavender-300"
+      />
       {hint && <span className="text-xs font-medium">{hint}</span>}
     </label>
   );
@@ -44,8 +48,13 @@ export function Gauge({ label, value, color, icon }: { label: string; value: num
       <span aria-hidden className="w-5 text-center">
         {icon}
       </span>
-      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/70" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, background: pct < 20 ? 'var(--color-rose-400)' : color }} />
+      {/* Élément natif pour les lecteurs d'écran ; la barre dessinée à côté est purement visuelle. */}
+      <meter className="sr-only" aria-label={label} min={0} max={100} low={20} value={Math.round(pct)} />
+      <div aria-hidden className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/70">
+        <div
+          className="h-full rounded-full transition-[width] duration-700"
+          style={{ width: `${pct}%`, background: pct < 20 ? 'var(--color-rose-400)' : color }}
+        />
       </div>
     </div>
   );

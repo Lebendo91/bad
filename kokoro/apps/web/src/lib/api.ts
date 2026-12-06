@@ -1,4 +1,19 @@
-import type { AiStatusView, CharacterView, MemoryType, MemoryView, ProfileView, UserSettings, UserView } from '@kokoro/shared';
+import type {
+  ActionResult,
+  ActivityKind,
+  AiStatusView,
+  CharacterView,
+  InventoryItemView,
+  MemoryType,
+  MemoryView,
+  MessageView,
+  ProfileView,
+  RoomId,
+  ShopItemView,
+  UserSettings,
+  UserView,
+  WorldView,
+} from '@kokoro/shared';
 
 /** Erreur renvoyée par l'API : `message` est rédigé pour être affiché tel quel. */
 export class ApiError extends Error {
@@ -6,8 +21,9 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'ApiError';
   }
 }
@@ -21,8 +37,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
-    throw new ApiError(0, 'network', 'Impossible de joindre le serveur. Vérifie ta connexion.');
+  } catch (error) {
+    throw new ApiError(0, 'network', 'Impossible de joindre le serveur. Vérifie ta connexion.', { cause: error });
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'unknown', data.message ?? 'Une erreur est survenue.');
@@ -31,7 +47,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<{ user: UserView }>('GET', '/api/me'),
-  register: (input: { email: string; password: string; displayName: string; timezone: string }) => request<{ user: UserView }>('POST', '/api/auth/register', input),
+  register: (input: { email: string; password: string; displayName: string; timezone: string }) =>
+    request<{ user: UserView }>('POST', '/api/auth/register', input),
   login: (input: { email: string; password: string }) => request<{ user: UserView }>('POST', '/api/auth/login', input),
   logout: () => request<{ ok: true }>('POST', '/api/auth/logout', {}),
   updateSettings: (patch: Partial<UserSettings>) => request<{ user: UserView }>('PATCH', '/api/me/settings', patch),
@@ -44,4 +61,19 @@ export const api = {
   memories: (type?: MemoryType) => request<{ memories: MemoryView[] }>('GET', `/api/character/memories${type ? `?type=${type}` : ''}`),
   pinMemory: (id: string, pinned: boolean) => request<{ ok: true }>('PATCH', `/api/character/memories/${encodeURIComponent(id)}`, { pinned }),
   forgetMemory: (id: string) => request<{ ok: true }>('DELETE', `/api/character/memories/${encodeURIComponent(id)}`),
+
+  chatHistory: () => request<{ messages: MessageView[] }>('GET', '/api/chat/history'),
+  gift: (itemId: string) => request<ActionResult>('POST', '/api/character/gift', { itemId }),
+  pat: () => request<ActionResult>('POST', '/api/character/interact', { kind: 'pat' }),
+  suggest: (activity: ActivityKind) => request<ActionResult>('POST', '/api/character/interact', { kind: 'suggest', activity }),
+
+  world: () => request<{ world: WorldView }>('GET', '/api/world'),
+  inventory: () => request<{ inventory: InventoryItemView[]; stars: number }>('GET', '/api/inventory'),
+  shop: () => request<{ items: ShopItemView[] }>('GET', '/api/shop'),
+  buy: (itemId: string, quantity = 1) => request<{ stars: number; inventory: InventoryItemView[] }>('POST', '/api/shop/buy', { itemId, quantity }),
+  place: (itemId: string, roomId: RoomId, slotId: string | null) => request<ActionResult>('POST', '/api/world/place', { itemId, roomId, slotId }),
+  move: (objectId: string, roomId: RoomId, slotId: string | null) => request<ActionResult>('POST', '/api/world/move', { objectId, roomId, slotId }),
+  pickUp: (objectId: string) => request<ActionResult>('POST', '/api/world/pickup', { objectId }),
+  decorate: (roomId: RoomId, patch: { wallpaper?: string; floor?: string }) =>
+    request<{ world: WorldView }>('PATCH', `/api/world/rooms/${encodeURIComponent(roomId)}`, patch),
 };
