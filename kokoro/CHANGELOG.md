@@ -38,6 +38,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Le contexte de l'IA décrivait l'activité en cours avec une faute de conjugaison
   (« Tu vient… »).
 - Le menu principal s'ouvrait sous la ligne de narration.
+- Pagination du journal : deux faits survenus au même instant ne peuvent plus être séparés
+  entre deux pages (l'un des deux était perdu).
 
 ### Base de données
 

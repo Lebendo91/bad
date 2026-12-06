@@ -98,7 +98,7 @@ réglages, notifications) sont adaptés, pas réécrits.
 
 ### Vérifié
 
-- Tests automatisés : 110 tests serveur sur une vraie base PostgreSQL avec pgvector,
+- Tests automatisés : 111 tests serveur sur une vraie base PostgreSQL avec pgvector,
   10 tests du paquet partagé, 10 tests web. Types et lint propres.
 - Tests de bout en bout Playwright, 8 sur 8, sur ordinateur (1280 × 720) et sur mobile émulé
   (Pixel 7). Ils couvrent :

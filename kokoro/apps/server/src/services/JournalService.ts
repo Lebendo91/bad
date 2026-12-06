@@ -38,13 +38,13 @@ export class JournalService {
       this.db.activity.findMany({
         where: { characterId, status: 'done', kind: { in: notable }, endedAt: lt ?? { not: null } },
         orderBy: { endedAt: 'desc' },
-        take: limit,
+        take: limit + 1,
       }),
-      this.db.artwork.findMany({ where: { characterId, createdAt: lt }, orderBy: { createdAt: 'desc' }, take: limit }),
+      this.db.artwork.findMany({ where: { characterId, createdAt: lt }, orderBy: { createdAt: 'desc' }, take: limit + 1 }),
       this.db.event.findMany({
         where: { characterId, type: { in: ['birth', 'passion_discovered', 'gift', 'object_depleted'] }, occurredAt: lt },
         orderBy: { occurredAt: 'desc' },
-        take: limit,
+        take: limit + 1,
       }),
     ]);
     // Souvenirs laissés par ces activités : même instant que la fin de l'activité.
@@ -91,7 +91,8 @@ export class JournalService {
     }
     // Accords (« arrivé·e », « prélassé·e ») selon le pronom, comme dans le reste de l'interface.
     for (const entry of entries) entry.text = resolveInclusive(entry.text, pronoun);
-    return entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id.localeCompare(b.id))).slice(0, limit);
+    entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id.localeCompare(b.id)));
+    return withoutSplitInstant(entries, limit);
   }
 
   async artworks(characterId: string, options: { before?: Date; limit?: number } = {}): Promise<ArtworkView[]> {
@@ -102,6 +103,22 @@ export class JournalService {
     });
     return rows.map(toArtworkView);
   }
+}
+
+/**
+ * La page suivante commence strictement avant la dernière date de celle-ci. Plusieurs faits peuvent
+ * partager un même instant (fin d'un repas et objet épuisé) : si la coupure tombe au milieu d'un
+ * instant, il est laissé entier à la page suivante plutôt que coupé en deux, ce qui en perdrait une
+ * partie. Seule exception : une page faite d'un seul instant, renvoyée telle quelle.
+ */
+function withoutSplitInstant(sorted: JournalEntryView[], limit: number): JournalEntryView[] {
+  const page = sorted.slice(0, limit);
+  const last = page.at(-1);
+  // Chaque source est lue avec une ligne de plus que la page : si un instant est coupé (entre deux
+  // sources ou dans une même source), l'entrée qui suit la page tombe forcément au même instant.
+  if (!last || sorted[limit]?.at !== last.at) return page;
+  const earlier = page.filter((e) => e.at !== last.at);
+  return earlier.length > 0 ? earlier : page;
 }
 
 function itemName(itemId: string): string {

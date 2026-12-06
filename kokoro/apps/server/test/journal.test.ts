@@ -117,6 +117,30 @@ describe('Journal et galerie (bout en bout)', () => {
     expect(gallery[0]).toMatchObject({ id: artwork.id, subject: artwork.subject, seed: artwork.seed, title: artwork.title });
   });
 
+  it('ne perd aucune entrée quand deux faits ont lieu au même instant, à la limite de deux pages', async () => {
+    const { get, characterId } = await hatched();
+    // Fin d'une activité et objet épuisé au même instant (comme à la fin d'un repas dans la simulation).
+    const meal = START + 2 * HOUR;
+    await doneActivity(characterId, 'read', 'living', meal);
+    await t.ctx.db.event.create({ data: { characterId, type: 'object_depleted', payload: { itemId: 'bubble_tea' }, occurredAt: new Date(meal) } });
+    await t.ctx.db.event.create({
+      data: { characterId, type: 'passion_discovered', payload: { interest: 'reading' }, occurredAt: new Date(START + 3 * HOUR) },
+    });
+
+    const seen: string[] = [];
+    let before: string | undefined;
+    for (let page = 0; page < 6; page++) {
+      const query = `/api/journal?limit=2${before ? `&before=${encodeURIComponent(before)}` : ''}`;
+      const entries = (await get(query)).json().entries as { id: string; at: string }[];
+      if (entries.length === 0) break;
+      seen.push(...entries.map((e) => e.id));
+      before = entries.at(-1)?.at;
+    }
+    const all = (await get('/api/journal?limit=100')).json().entries as { id: string }[];
+    expect(all).toHaveLength(4);
+    expect(seen).toEqual(all.map((e) => e.id));
+  });
+
   it("ne montre jamais le journal ni les œuvres d'un autre personnage", async () => {
     const first = await hatched('Mochi');
     await t.ctx.db.artwork.create({
