@@ -286,6 +286,17 @@ export interface ChatTurnView {
   character: CharacterView;
   /** Raison pour laquelle l'IA n'a pas répondu (null si elle a répondu). */
   aiFailure: string | null;
+  /** Ce que le personnage a décidé de faire pendant l'échange (null : il n'a fait que parler). */
+  action: ChatActionView | null;
+}
+
+/** Intention exprimée par le personnage, et si la simulation l'a réellement lancée. */
+export interface ChatActionView {
+  kind: ActivityKind;
+  /** Sorte d'objet du catalogue (« easel »), ou null pour une activité sans objet. */
+  itemId: string | null;
+  /** false : l'intention n'était pas faisable à cet instant, rien n'a été lancé. */
+  executed: boolean;
 }
 
 export interface NotificationView {

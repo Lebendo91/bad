@@ -1,4 +1,4 @@
-import { type BubbleView, type ChatTurnView, EXPRESSIONS, type Expression, type MessageView } from '@kokoro/shared';
+import { type BubbleView, type ChatActionView, type ChatTurnView, EXPRESSIONS, type Expression, type MessageView } from '@kokoro/shared';
 import { z } from 'zod';
 import type { Db } from '../db.ts';
 import type { Artwork, Conversation, Message, User } from '../generated/prisma/client.ts';
@@ -8,6 +8,7 @@ import { clamp, SeededRandom } from '../lib/rng.ts';
 import type { CharacterService } from '../services/CharacterService.ts';
 import type { LoadedCharacter } from '../services/CharacterStore.ts';
 import { toArtworkView, toCharacterView } from '../services/views.ts';
+import { applyIntent, type Intent, parseIntentTag } from '../simulation/intents.ts';
 import { interrupt, reanchor } from '../simulation/SimulationEngine.ts';
 import type { ContextBuilder } from './ContextBuilder.ts';
 import { applyEmotionDeltas } from './EmotionEngine.ts';
@@ -24,7 +25,9 @@ const EXTRACT_EVERY = 4;
 const SUMMARIZE_AFTER = 24;
 
 const EXPRESSION_SET = new Set<string>(EXPRESSIONS);
-const TAG = /<expr:([a-z_]+)>/g;
+/** Balises de contrôle que le modèle place dans sa réponse : jamais montrées à l'utilisateur. */
+const TAG = /<(?:expr|act):[a-z0-9_:]*>/g;
+const TAG_PREFIXES = ['<expr:', '<act:'];
 
 export function toMessageView(m: Message & { artwork?: Artwork | null }): MessageView {
   return {
@@ -40,11 +43,15 @@ export function toMessageView(m: Message & { artwork?: Artwork | null }): Messag
 }
 
 /**
- * Filtre de flux : retire les balises <expr:…> du texte diffusé et retient la première expression.
- * Les morceaux peuvent couper une balise en deux : on garde en attente ce qui ressemble au début d'une balise.
+ * Filtre de flux : retire les balises <expr:…> et <act:…> du texte diffusé, et retient la première
+ * expression et la première intention valides. Les morceaux peuvent couper une balise en deux :
+ * on garde en attente ce qui ressemble au début d'une balise.
  */
 export class ExpressionStream {
   expression: Expression | null = null;
+  intent: Intent | null = null;
+  /** Balise d'intention présente mais invalide (activité ou objet inconnus). */
+  invalidIntent = false;
   private pending = '';
 
   push(chunk: string): string {
@@ -62,7 +69,7 @@ export class ExpressionStream {
       const end = rest.indexOf('>');
       if (end === -1) {
         // Début de balise possible : on attend la suite (sauf si c'est manifestement autre chose).
-        if (rest.length > 24 || !'<expr:'.startsWith(rest.slice(0, 6))) {
+        if (rest.length > 40 || !TAG_PREFIXES.some((p) => p.startsWith(rest.slice(0, p.length)))) {
           out += rest[0];
           this.pending = rest.slice(1);
           continue;
@@ -74,6 +81,10 @@ export class ExpressionStream {
       const match = /^<expr:([a-z_]+)>$/.exec(tag);
       if (match) {
         if (!this.expression && match[1] && EXPRESSION_SET.has(match[1])) this.expression = match[1] as Expression;
+      } else if (tag.startsWith('<act:')) {
+        const intent = parseIntentTag(tag);
+        if (!intent) this.invalidIntent = true;
+        else if (!this.intent) this.intent = intent;
       } else {
         out += tag;
       }
@@ -218,6 +229,7 @@ export class ConversationEngine {
 
     let replyText = '';
     let expression: Expression | null = null;
+    let intent: Intent | null = null;
     let source: 'ai' | 'script' = 'ai';
     let aiFailure: string | null = null;
     if (this.ai.configured) {
@@ -232,6 +244,8 @@ export class ConversationEngine {
         if (tail) onDelta(tail);
         replyText = cleanReply(out.text);
         expression = filter.expression;
+        intent = filter.intent;
+        if (filter.invalidIntent) this.logger.warn({}, 'Conversation : intention inconnue ignorée');
       } catch (error) {
         if (!(error instanceof AiUnavailableError)) throw error;
         aiFailure = error.reason;
@@ -260,13 +274,26 @@ export class ConversationEngine {
     });
     await this.db.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: reply.createdAt } });
 
+    // L'intention n'est exécutée qu'après la réponse, et seulement si la simulation la juge faisable.
+    let after = loaded;
+    let action: ChatActionView | null = null;
+    if (intent && replyText && source === 'ai') {
+      const wish = intent;
+      const outcome = await this.characters.mutate(characterId, async (current, at) => {
+        const { state, events, executed } = applyIntent(reanchor(current.state, at), at, wish);
+        return { state, events, result: executed };
+      });
+      after = outcome.loaded;
+      action = { kind: wish.kind, itemId: wish.itemId, executed: outcome.result };
+    }
+
     // Faits évidents retenus tout de suite, sans IA ; extraction plus fine en arrière-plan.
     await this.storeFacts(characterId, extractFactsLocally(text, user.displayName), now);
     void this.afterTurn(user, loaded, conversation.id).catch((error: unknown) =>
       this.logger.warn({ detail: error instanceof Error ? error.name : 'unknown' }, 'Post-traitement de conversation en échec'),
     );
 
-    return { userMessage: toMessageView(userMessage), reply: toMessageView(reply), character: toCharacterView(loaded, this.clock.now()), aiFailure };
+    return { userMessage: toMessageView(userMessage), reply: toMessageView(reply), character: toCharacterView(after, this.clock.now()), aiFailure, action };
   }
 
   /**
