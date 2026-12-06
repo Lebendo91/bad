@@ -1,6 +1,7 @@
 export * from './artwork.ts';
 export * from './artworkDrawing.ts';
 export * from './catalog/activities.ts';
+export * from './catalog/appearance.ts';
 export * from './catalog/items.ts';
 export * from './catalog/rooms.ts';
 export * from './motion.ts';

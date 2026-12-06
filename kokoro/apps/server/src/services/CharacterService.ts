@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { type CharacterView, ROOM_LIST, ROOMS, STARTER_INVENTORY } from '@kokoro/shared';
+import { type Appearance, type CharacterView, ROOM_LIST, ROOMS, STARTER_INVENTORY } from '@kokoro/shared';
 import { applyEmotionDeltas, baselineEmotions } from '../AI/EmotionEngine.ts';
 import type { MemoryEngine, Tx } from '../AI/MemoryEngine.ts';
 import { generateCharacter } from '../AI/PersonalityEngine.ts';
@@ -197,6 +197,20 @@ export class CharacterService {
   /** Fait avancer la simulation jusqu'à maintenant et renvoie l'état chargé (à jour). */
   async sync(characterId: string): Promise<LoadedCharacter> {
     return this.serialize(characterId, () => this.syncUnlocked(characterId));
+  }
+
+  /**
+   * Personnalisation : remplace les champs donnés de l'apparence (valeurs déjà validées contre le
+   * catalogue). L'apparence n'est pas écrite par la simulation, une mise à jour simple suffit.
+   */
+  async updateAppearance(userId: string, patch: Partial<Appearance>): Promise<CharacterView> {
+    const id = await this.requireIdForUser(userId);
+    const character = await this.db.character.findUniqueOrThrow({ where: { id }, select: { appearance: true } });
+    const next: Appearance = { ...(character.appearance as unknown as Appearance), ...patch };
+    await this.db.character.update({ where: { id }, data: { appearance: asJson(next) } });
+    const view = await this.view(userId);
+    if (!view) throw new HttpError(404, 'no_character', "Tu n'as pas encore de compagnon.");
+    return view;
   }
 
   async view(userId: string): Promise<CharacterView | null> {

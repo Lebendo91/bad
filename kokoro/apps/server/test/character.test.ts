@@ -1,3 +1,4 @@
+import { WITCH_HAIR_COLORS, WITCH_OUTFIT_COLORS } from '@kokoro/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, registerUser, type TestApp, WEB_ORIGIN } from './support/testApp.ts';
 
@@ -80,6 +81,45 @@ describe('Naissance du personnage', () => {
 
   it('exige une session', async () => {
     expect((await t.app.inject({ method: 'GET', url: '/api/character' })).statusCode).toBe(401);
+  });
+});
+
+describe('Apparence', () => {
+  it('un nouveau personnage est une petite sorcière : cheveux bleus, tenue violette, chapeau', async () => {
+    const looks = await Promise.all([1, 2, 3].map(() => hatched()));
+    for (const { character } of looks) {
+      expect(character.appearance).toMatchObject({ accessory: 'witch_hat', outfitStyle: 'witch' });
+      expect(WITCH_HAIR_COLORS).toContain(character.appearance.hairColor);
+      expect(WITCH_OUTFIT_COLORS).toContain(character.appearance.outfitColor);
+    }
+  });
+
+  it('se personnalise avec les valeurs du catalogue, et seulement elles', async () => {
+    const { cookies, character } = await hatched();
+    const ok = await send('PATCH', '/api/character/appearance', cookies, { outfitStyle: 'smock', accessory: 'beret', hairColor: '#F4B6C2' });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().character.appearance).toEqual({ ...character.appearance, outfitStyle: 'smock', accessory: 'beret', hairColor: '#F4B6C2' });
+    expect((await get('/api/character', cookies)).json().character.appearance.outfitStyle).toBe('smock');
+
+    for (const bad of [{ hairColor: '#000000' }, { accessory: 'crown' }, { outfitStyle: 'armor' }, { name: 'Autre' }, {}]) {
+      const res = await send('PATCH', '/api/character/appearance', cookies, bad);
+      expect(res.statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    // Rien n'a changé après les refus.
+    expect((await get('/api/character', cookies)).json().character.appearance.accessory).toBe('beret');
+  });
+
+  it('exige une session et une origine autorisée', async () => {
+    expect((await t.app.inject({ method: 'PATCH', url: '/api/character/appearance', payload: { accessory: 'none' } })).statusCode).toBe(401);
+    const { cookies } = await hatched();
+    const foreign = await t.app.inject({
+      method: 'PATCH',
+      url: '/api/character/appearance',
+      cookies,
+      payload: { accessory: 'none' },
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(foreign.statusCode).toBe(403);
   });
 });
 

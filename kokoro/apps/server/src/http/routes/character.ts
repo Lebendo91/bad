@@ -1,4 +1,20 @@
-import { ACTIVITIES, type ActivityKind, DAY_PHASES, type HabitView, type ProfileView, TRAIT_KEYS, type TraitKey } from '@kokoro/shared';
+import {
+  ACCENT_COLORS,
+  ACCESSORIES,
+  ACTIVITIES,
+  type ActivityKind,
+  DAY_PHASES,
+  EYE_COLORS,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  type HabitView,
+  OUTFIT_COLORS,
+  OUTFIT_STYLES,
+  type ProfileView,
+  SKIN_TONES,
+  TRAIT_KEYS,
+  type TraitKey,
+} from '@kokoro/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { toMemoryView } from '../../AI/MemoryEngine.ts';
@@ -16,6 +32,23 @@ const MemoriesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 const PinBody = z.object({ pinned: z.boolean() }).strict();
+
+/** Une valeur du catalogue, et rien d'autre (pas de couleur arbitraire). */
+const among = <T extends string>(values: readonly T[]) =>
+  z.string().refine((v): v is T => (values as readonly string[]).includes(v), 'valeur hors catalogue') as unknown as z.ZodType<T>;
+const AppearanceBody = z
+  .object({
+    hairStyle: among(HAIR_STYLES).optional(),
+    hairColor: among(HAIR_COLORS).optional(),
+    eyeColor: among(EYE_COLORS).optional(),
+    skinTone: among(SKIN_TONES).optional(),
+    outfitColor: among(OUTFIT_COLORS).optional(),
+    accentColor: among(ACCENT_COLORS).optional(),
+    accessory: among(ACCESSORIES).optional(),
+    outfitStyle: among(OUTFIT_STYLES).optional(),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, 'rien à modifier');
 
 export async function characterRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { characters } = ctx;
@@ -35,6 +68,12 @@ export async function characterRoutes(app: FastifyInstance, ctx: AppContext): Pr
     const user = requireUser(request);
     const body = parse(HatchBody, request.body);
     return { character: await characters.hatch(user, body) };
+  });
+
+  app.patch('/api/character/appearance', async (request) => {
+    const user = requireUser(request);
+    const body = parse(AppearanceBody, request.body);
+    return { character: await characters.updateAppearance(user.id, body) };
   });
 
   app.get('/api/character/profile', async (request): Promise<{ profile: ProfileView }> => {

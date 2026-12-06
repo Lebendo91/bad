@@ -1,14 +1,18 @@
 import {
-  type Accessory,
   type Appearance,
-  type HairStyle,
+  EYE_COLORS,
+  HAIR_STYLES,
   type Identity,
   INTEREST_TAGS,
   type Interests,
   type InterestTag,
+  SKIN_TONES,
   TRAIT_KEYS,
   type TraitKey,
   type Traits,
+  WITCH_ACCENT_COLORS,
+  WITCH_HAIR_COLORS,
+  WITCH_OUTFIT_COLORS,
 } from '@kokoro/shared';
 import { agree, type Pronoun, resolveInclusive } from '../lib/grammar.ts';
 import { clamp, SeededRandom } from '../lib/rng.ts';
@@ -62,24 +66,20 @@ export function generateInterests(traits: Traits, rng: SeededRandom): Interests 
   return interests;
 }
 
-const HAIR_COLORS = ['#F4B6C2', '#B9A5E3', '#A9D6E5', '#F9C6A8', '#F3E3B5', '#8D6E63', '#B5E0C8', '#5D4E6D'];
-const EYE_COLORS = ['#7E57C2', '#4FA3D9', '#C98A3D', '#E26D8F', '#4CAF8E', '#6B5B95'];
-const SKIN_TONES = ['#FFE8D9', '#F9D9C4', '#EEC3A3', '#D7A47F', '#B98260'];
-const OUTFIT_COLORS = ['#F8C9D8', '#D8CCF0', '#C9E4F6', '#FDE7DC', '#FFFFFF', '#CDEBDD'];
-const ACCENT_COLORS = ['#F4A98A', '#EE93AA', '#8A72C4', '#7FB8D8', '#F7D774'];
-const HAIR_STYLES: HairStyle[] = ['bob', 'twintails', 'fluffy', 'spiky'];
-const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip'];
-
+/**
+ * Apparence de départ : une petite sorcière (cheveux bleus, tenue violette, chapeau pointu).
+ * Coiffure, nuances, yeux et carnation varient d'un personnage à l'autre.
+ */
 export function generateAppearance(rng: SeededRandom): Appearance {
-  const outfitColor = rng.pick(OUTFIT_COLORS);
   return {
     hairStyle: rng.pick(HAIR_STYLES),
-    hairColor: rng.pick(HAIR_COLORS),
+    hairColor: rng.pick(WITCH_HAIR_COLORS),
     eyeColor: rng.pick(EYE_COLORS),
     skinTone: rng.pick(SKIN_TONES),
-    outfitColor,
-    accentColor: rng.pick(ACCENT_COLORS),
-    accessory: rng.pick(ACCESSORIES),
+    outfitColor: rng.pick(WITCH_OUTFIT_COLORS),
+    accentColor: rng.pick(WITCH_ACCENT_COLORS),
+    accessory: 'witch_hat',
+    outfitStyle: 'witch',
   };
 }
 
