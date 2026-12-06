@@ -12,7 +12,7 @@ import { interrupt, reanchor } from '../simulation/SimulationEngine.ts';
 import type { ContextBuilder } from './ContextBuilder.ts';
 import { applyEmotionDeltas } from './EmotionEngine.ts';
 import { AiUnavailableError, type GroqProvider, type ProviderLogger } from './GroqProvider.ts';
-import type { MemoryEngine } from './MemoryEngine.ts';
+import type { MemoryEngine, Tx } from './MemoryEngine.ts';
 import { type ExtractedFact, extractFactsLocally, factKey } from './MemoryExtraction.ts';
 import { applyExperience } from './PersonalityEngine.ts';
 
@@ -118,6 +118,34 @@ export function parseExtraction(raw: unknown): { facts: z.infer<typeof FactSchem
     return r.success ? [r.data] : [];
   });
   return { facts: facts.slice(0, 8), moments: moments.slice(0, 2) };
+}
+
+/** Conversation en cours (ou nouvelle, après un long silence). */
+async function currentConversation(db: Tx, characterId: string, now: number): Promise<Conversation> {
+  const last = await db.conversation.findFirst({ where: { characterId }, orderBy: { lastMessageAt: 'desc' } });
+  if (last && now - last.lastMessageAt.getTime() < CONVERSATION_GAP_MS) return last;
+  return db.conversation.create({ data: { characterId, startedAt: new Date(now), lastMessageAt: new Date(now) } });
+}
+
+/**
+ * Le personnage prend la parole de lui-même (réaction, retour de l'utilisateur, moment spontané).
+ * Utilisable dans une transaction, pour être enregistré avec l'état qui l'a provoqué.
+ */
+export async function appendCharacterMessage(db: Tx, characterId: string, bubble: BubbleView, at: number): Promise<Message> {
+  const conversation = await currentConversation(db, characterId, at);
+  const message = await db.message.create({
+    data: {
+      conversationId: conversation.id,
+      role: 'character',
+      content: bubble.text,
+      expression: bubble.expression,
+      source: bubble.source,
+      initiative: true,
+      createdAt: new Date(at),
+    },
+  });
+  await db.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date(at) } });
+  return message;
 }
 
 export class ConversationEngine {
@@ -288,27 +316,11 @@ export class ConversationEngine {
 
   /** Message spontané du personnage (événement rare), enregistré dans le fil de conversation. */
   async say(characterId: string, bubble: BubbleView): Promise<MessageView> {
-    const now = this.clock.now();
-    const conversation = await this.currentConversation(characterId, now);
-    const message = await this.db.message.create({
-      data: {
-        conversationId: conversation.id,
-        role: 'character',
-        content: bubble.text,
-        expression: bubble.expression,
-        source: bubble.source,
-        initiative: true,
-        createdAt: new Date(now),
-      },
-    });
-    await this.db.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date(now) } });
-    return toMessageView(message);
+    return toMessageView(await appendCharacterMessage(this.db, characterId, bubble, this.clock.now()));
   }
 
   private async currentConversation(characterId: string, now: number): Promise<Conversation> {
-    const last = await this.db.conversation.findFirst({ where: { characterId }, orderBy: { lastMessageAt: 'desc' } });
-    if (last && now - last.lastMessageAt.getTime() < CONVERSATION_GAP_MS) return last;
-    return this.db.conversation.create({ data: { characterId, startedAt: new Date(now), lastMessageAt: new Date(now) } });
+    return currentConversation(this.db, characterId, now);
   }
 
   private async recentMessages(conversationId: string): Promise<Message[]> {

@@ -337,3 +337,38 @@ export type ServerEvent =
   | { type: 'message'; message: MessageView }
   | { type: 'notification'; notification: NotificationView }
   | { type: 'stars'; stars: number };
+
+/** Ce qui s'est passé pendant l'absence de l'utilisateur (tiré de la simulation, jamais inventé). */
+export interface AbsenceView {
+  awayMinutes: number;
+  /** Phrases à la première personne : passions, moments marquants, objets terminés. */
+  highlights: string[];
+  /** Activités terminées pendant l'absence, des plus fréquentes aux plus rares. */
+  activities: { kind: ActivityKind; count: number }[];
+  /** Notifications créées pendant l'absence. */
+  newNotifications: number;
+}
+
+/** Récompense de la première visite du jour. */
+export interface RewardView {
+  gained: number;
+  stars: number;
+  streakDays: number;
+}
+
+/** Réponse à l'ouverture de l'application (ou au retour sur l'onglet). */
+export interface VisitView {
+  character: CharacterView | null;
+  absence: AbsenceView | null;
+  reward: RewardView | null;
+  /** Accueil du personnage (généré si l'IA répond, sinon écrit à l'avance). */
+  bubble: BubbleView | null;
+  unreadNotifications: number;
+}
+
+/** Nouveautés à afficher : prises de parole spontanées et notifications non lues. */
+export interface FeedView {
+  messages: MessageView[];
+  notifications: NotificationView[];
+  unreadNotifications: number;
+}

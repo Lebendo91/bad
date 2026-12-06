@@ -10,7 +10,7 @@ import { HttpError } from '../http/errors.ts';
 import { agree, type Pronoun } from '../lib/grammar.ts';
 import { clamp, clamp01, SeededRandom } from '../lib/rng.ts';
 import { giftBark, patBark, suggestionBark } from '../simulation/barks.ts';
-import { interrupt, reanchor } from '../simulation/SimulationEngine.ts';
+import { interrupt, isAsleep, reanchor } from '../simulation/SimulationEngine.ts';
 import type { SimEvent, SimObject, SimState } from '../simulation/types.ts';
 import type { CharacterService } from './CharacterService.ts';
 import type { LoadedCharacter } from './CharacterStore.ts';
@@ -26,8 +26,6 @@ export interface GiftOutcome {
 }
 
 const PAT_COOLDOWN_MS = 90_000;
-
-const isAsleep = (state: SimState, now: number) => (state.activity.kind === 'sleep' || state.activity.kind === 'nap') && now >= state.activity.startedAt;
 
 /**
  * Interactions directes de l'utilisateur. Chaque interaction suit le même chemin :

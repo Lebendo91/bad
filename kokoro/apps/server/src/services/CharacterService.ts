@@ -8,9 +8,11 @@ import type { Prisma, User } from '../generated/prisma/client.ts';
 import { HttpError } from '../http/errors.ts';
 import type { Clock } from '../lib/clock.ts';
 import { agree, type Pronoun } from '../lib/grammar.ts';
-import { advance } from '../simulation/SimulationEngine.ts';
+import { advance, reanchor } from '../simulation/SimulationEngine.ts';
 import { emptyFlags, type SimActivity, type SimEvent, type SimState } from '../simulation/types.ts';
 import { type CharacterStore, type LoadedCharacter, VersionConflictError } from './CharacterStore.ts';
+import type { PresenceTracker } from './PresenceTracker.ts';
+import type { SpontaneousService } from './SpontaneousService.ts';
 import { toCharacterView } from './views.ts';
 
 export interface Mutation<T> {
@@ -40,8 +42,20 @@ export class CharacterService {
     private readonly clock: Clock,
     private readonly store: CharacterStore,
     private readonly memory: MemoryEngine,
-    private readonly isPresent: (characterId: string) => boolean = () => false,
+    private readonly presence: PresenceTracker,
+    private readonly spontaneous?: SpontaneousService,
   ) {}
+
+  /** L'utilisateur est là : utilisé pour la simulation (présence) et le calcul des absences. */
+  async markSeen(characterId: string): Promise<void> {
+    this.presence.touch(characterId);
+    const now = this.clock.now();
+    // Écriture limitée à une par minute : suffisant pour mesurer une absence.
+    await this.db.relationship.updateMany({
+      where: { characterId, OR: [{ lastVisitAt: null }, { lastVisitAt: { lt: new Date(now - 60_000) } }] },
+      data: { lastVisitAt: new Date(now) },
+    });
+  }
 
   /** Abonnement aux évolutions (diffusion temps réel, notifications…). */
   onSync(listener: SyncListener): void {
@@ -187,7 +201,7 @@ export class CharacterService {
           tx,
         );
       });
-      const loaded = await this.store.load(characterId, this.isPresent(characterId));
+      const loaded = await this.store.load(characterId, this.presence.isPresent(characterId));
       return toCharacterView(loaded, now);
     });
   }
@@ -201,6 +215,7 @@ export class CharacterService {
     const id = await this.findIdForUser(userId);
     if (!id) return null;
     const loaded = await this.sync(id);
+    await this.markSeen(id);
     return toCharacterView(loaded, this.clock.now());
   }
 
@@ -218,6 +233,7 @@ export class CharacterService {
           const mutation = await fn(loaded, now);
           await this.store.persist(loaded, mutation.state, mutation.events, mutation.extra);
           this.emit(characterId, loaded, mutation.events);
+          await this.markSeen(characterId);
           return { loaded, result: mutation.result };
         } catch (error) {
           if (error instanceof VersionConflictError && attempt < 2) continue;
@@ -229,16 +245,20 @@ export class CharacterService {
 
   private async syncUnlocked(characterId: string): Promise<LoadedCharacter> {
     for (let attempt = 0; ; attempt++) {
-      const loaded = await this.store.load(characterId, this.isPresent(characterId));
+      const previous = this.presence.simulatedPresence(characterId);
+      const present = this.presence.isPresent(characterId);
+      const loaded = await this.store.load(characterId, previous);
       if (loaded.character.status !== 'alive') return loaded;
       const now = this.clock.now();
-      const { state, events } = advance(loaded.state, now);
-      if (events.length === 0) {
+      const { state, events, changed } = this.simulate(characterId, loaded.state, now, previous, present);
+      if (events.length === 0 && !changed) {
         loaded.state = state;
         return loaded;
       }
       try {
-        await this.store.persist(loaded, state, events);
+        const extra = await this.spontaneous?.consider(loaded, state, events, now, present);
+        await this.store.persist(loaded, state, events, extra);
+        this.presence.markSimulated(characterId, present);
         this.emit(characterId, loaded, events);
         return loaded;
       } catch (error) {
@@ -246,6 +266,30 @@ export class CharacterService {
         throw error;
       }
     }
+  }
+
+  /**
+   * Avance la simulation jusqu'à `now`. Si la présence de l'utilisateur a changé depuis la dernière
+   * simulation, l'intervalle est découpé : l'ancienne présence s'applique jusqu'au changement (arrivée
+   * maintenant, ou départ à la fin de la fenêtre de présence), la nouvelle ensuite.
+   */
+  private simulate(
+    characterId: string,
+    input: SimState,
+    now: number,
+    previous: boolean,
+    present: boolean,
+  ): { state: SimState; events: SimEvent[]; changed: boolean } {
+    if (previous === present) {
+      const { state, events } = advance({ ...input, userPresent: present }, now);
+      return { state, events, changed: false };
+    }
+    const leftAt = this.presence.leftAt(characterId) ?? now;
+    const pivotAt = Math.max(input.lastSimulatedAt, input.anchorAt, Math.min(present ? now : leftAt, now));
+    const first = advance({ ...input, userPresent: previous }, pivotAt);
+    const pivot = { ...reanchor(first.state, pivotAt), userPresent: present };
+    const second = advance(pivot, now);
+    return { state: second.state, events: [...first.events, ...second.events], changed: true };
   }
 
   private assertAlive(loaded: LoadedCharacter): void {

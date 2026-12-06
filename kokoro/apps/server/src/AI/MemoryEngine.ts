@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { MemoryType, MemoryView } from '@kokoro/shared';
+import { ACTIVITIES, type ActivityKind, type MemoryType, type MemoryView } from '@kokoro/shared';
 import type { Db } from '../db.ts';
 import type { Memory, Prisma } from '../generated/prisma/client.ts';
+import { type Pronoun, resolveInclusive } from '../lib/grammar.ts';
 import { clamp01 } from '../lib/rng.ts';
 import { type EmbeddingProvider, keywords, toPgVector } from './EmbeddingProvider.ts';
 
@@ -49,6 +50,16 @@ export function toMemoryView(m: Memory): MemoryView {
     occurredAt: m.occurredAt.toISOString(),
     pinned: m.pinned,
   };
+}
+
+const DAY = 86_400_000;
+/** Nombre de souvenirs d'une même activité au-delà duquel ils sont résumés en une habitude. */
+const HABIT_THRESHOLD = 4;
+
+export interface ConsolidationReport {
+  decayed: number;
+  archived: number;
+  habits: number;
 }
 
 export class MemoryEngine {
@@ -179,9 +190,85 @@ export class MemoryEngine {
     return count > 0;
   }
 
+  /**
+   * Consolidation (comme pendant le sommeil) : les souvenirs anodins s'estompent, les plus faibles
+   * sont archivés, et les activités répétées deviennent une habitude résumée en un seul souvenir.
+   * Rien n'est supprimé ; les souvenirs épinglés ne sont jamais touchés.
+   */
+  async consolidate(characterId: string, now: number, since: number | null, pronoun: Pronoun): Promise<ConsolidationReport> {
+    return this.db.$transaction(async (tx) => {
+      const days = since === null ? 1 : Math.min(30, Math.max(0, (now - since) / DAY));
+      // Érosion proportionnelle au temps écoulé ; les souvenirs importants résistent mieux.
+      const decayed = await tx.$executeRaw`
+        UPDATE "memories" SET "strength" = GREATEST(0.05, "strength" * POWER(0.86 + 0.12 * "importance", ${days}))
+        WHERE "characterId" = ${characterId} AND "type" = 'episodic' AND "pinned" = false AND "archived" = false
+          AND COALESCE("lastAccessedAt", "occurredAt") < ${new Date(now - 3 * DAY)}`;
+
+      const { count: archived } = await tx.memory.updateMany({
+        where: {
+          characterId,
+          type: 'episodic',
+          pinned: false,
+          archived: false,
+          importance: { lt: 0.35 },
+          strength: { lt: 0.25 },
+          occurredAt: { lt: new Date(now - 14 * DAY) },
+        },
+        data: { archived: true },
+      });
+
+      const old = await tx.memory.findMany({
+        where: { characterId, type: 'episodic', kind: 'activity', pinned: false, archived: false, occurredAt: { lt: new Date(now - 7 * DAY) } },
+        orderBy: { occurredAt: 'asc' },
+      });
+      const groups = new Map<string, Memory[]>();
+      for (const m of old) {
+        const kind = m.tags[0];
+        if (kind && kind in ACTIVITIES) groups.set(kind, [...(groups.get(kind) ?? []), m]);
+      }
+      let habits = 0;
+      for (const [kind, group] of groups) {
+        if (group.length < HABIT_THRESHOLD) continue;
+        // On garde le souvenir le plus marquant comme exemple vivant ; les autres rejoignent le résumé.
+        const keep = group.reduce((best, m) => (m.importance > best.importance ? m : best));
+        const absorbed = group.filter((m) => m.id !== keep.id);
+        const label = resolveInclusive(ACTIVITIES[kind as ActivityKind].pastLabel, pronoun);
+        const dedupeKey = `habit:${kind}`;
+        const summary =
+          (await tx.memory.findFirst({ where: { characterId, dedupeKey, archived: false } })) ??
+          (await this.store(
+            characterId,
+            { type: 'personal', kind: 'habit', content: label, importance: 0.5, tags: ['habitude', kind], occurredAt: new Date(now), dedupeKey },
+            tx,
+          ));
+        await tx.memory.updateMany({ where: { id: { in: absorbed.map((m) => m.id) } }, data: { archived: true, consolidatedIntoId: summary.id } });
+        // Le souvenir gardé en exemple compte aussi.
+        const total = (await tx.memory.count({ where: { consolidatedIntoId: summary.id } })) + 1;
+        const content = `${capitalize(label)} ${total} fois ces derniers temps : c'est devenu une habitude.`;
+        await this.store(
+          characterId,
+          {
+            type: 'personal',
+            kind: 'habit',
+            content,
+            importance: Math.min(0.7, 0.4 + total * 0.02),
+            tags: ['habitude', kind],
+            occurredAt: new Date(now),
+            dedupeKey,
+          },
+          tx,
+        );
+        habits++;
+      }
+      return { decayed, archived, habits };
+    });
+  }
+
   /** « Oublier » à la demande de l'utilisateur : archivage, pas de suppression physique. */
   async forget(characterId: string, memoryId: string): Promise<boolean> {
     const { count } = await this.db.memory.updateMany({ where: { id: memoryId, characterId }, data: { archived: true, pinned: false } });
     return count > 0;
   }
 }
+
+const capitalize = (s: string): string => (s.length > 0 ? s[0]?.toUpperCase() + s.slice(1) : s);

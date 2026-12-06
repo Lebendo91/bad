@@ -10,6 +10,7 @@ import { errorHandler, HttpError } from './http/errors.ts';
 import { authRoutes } from './http/routes/auth.ts';
 import { characterRoutes } from './http/routes/character.ts';
 import { chatRoutes } from './http/routes/chat.ts';
+import { lifeRoutes } from './http/routes/life.ts';
 import { worldRoutes } from './http/routes/world.ts';
 import { readSessionToken } from './http/session.ts';
 
@@ -75,6 +76,7 @@ export async function buildApp(ctx: AppContext, options: { logger?: FastifyServe
   await characterRoutes(app, ctx);
   await worldRoutes(app, ctx);
   await chatRoutes(app, ctx);
+  await lifeRoutes(app, ctx);
 
   await serveWebApp(app, ctx);
   return app;

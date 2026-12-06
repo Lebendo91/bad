@@ -75,6 +75,11 @@ export function reanchor(input: SimState, at: number): SimState {
   return state;
 }
 
+/** Le personnage dort-il (nuit ou sieste) à cet instant ? Le trajet vers le lit n'est pas du sommeil. */
+export function isAsleep(state: SimState, at: number): boolean {
+  return (state.activity.kind === 'sleep' || state.activity.kind === 'nap') && at >= state.activity.startedAt;
+}
+
 /** Besoins et émotions « courants » à l'instant `at`, sans modifier l'état. */
 export function snapshot(state: SimState, at: number): Pick<SimState, 'needs' | 'emotions'> {
   const copy: SimState = { ...state, needs: { ...state.needs }, emotions: { ...state.emotions } };

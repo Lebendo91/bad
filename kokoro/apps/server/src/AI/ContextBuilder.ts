@@ -5,7 +5,7 @@ import { dayPhaseAt, localHour } from '../lib/clock.ts';
 import { resolveInclusive } from '../lib/grammar.ts';
 import type { LoadedCharacter } from '../services/CharacterStore.ts';
 import { relationshipView, toActivityView } from '../services/views.ts';
-import { snapshot } from '../simulation/SimulationEngine.ts';
+import { isAsleep, snapshot } from '../simulation/SimulationEngine.ts';
 import { computeMood } from './EmotionEngine.ts';
 import type { ChatMessage } from './GroqProvider.ts';
 import type { MemoryEngine } from './MemoryEngine.ts';
@@ -120,7 +120,7 @@ export class ContextBuilder {
       .map(([k]) => EMOTION_WORDS[k]);
     const needs = NEED_KEYS.filter((k) => current.needs[k] < 30).map((k) => resolveInclusive(NEED_HINTS[k], pronoun));
     const style = speechStyle(state.traits).map((r) => `- ${resolveInclusive(r, pronoun)}`);
-    const sleeping = (state.activity.kind === 'sleep' || state.activity.kind === 'nap') && now >= state.activity.startedAt;
+    const sleeping = isAsleep(state, now);
 
     const lines = [
       `Tu es ${name}, un petit être imaginaire de style manga kawaii (chibi), qui vit dans sa petite maison : une chambre, un salon, une cuisine et un jardin.`,

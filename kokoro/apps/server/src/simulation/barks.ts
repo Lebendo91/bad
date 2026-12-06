@@ -66,6 +66,26 @@ export function suggestionBark(accepted: boolean, traits: Traits, pronoun: Prono
     : script(rng.pick([`Nan, pas envie.`, `Bof… une autre fois.`]), 'bored', null);
 }
 
+/**
+ * Accueil au retour de l'utilisateur (repli écrit). Le genre de l'utilisateur n'est pas connu : les
+ * formulations qui le concernent restent neutres ; le personnage s'accorde selon son propre pronom.
+ */
+export function greetBark(traits: Traits, awayHours: number, sulky: boolean, pronoun: Pronoun, rng: SeededRandom): BubbleView {
+  if (sulky) {
+    return script(
+      rng.pick([
+        `Hmpf… tu en as mis, du temps. …Bon, je suis ${agree(pronoun, 'content', 'contente', 'content·e')} de te voir quand même.`,
+        `Ah, te revoilà… *boude un peu* … Bon, d'accord : tu m'as manqué.`,
+      ]),
+      'bored',
+      null,
+    );
+  }
+  if (traits.shyness > 0.62) return script(rng.pick(['Oh… te revoilà… *sourit timidement*', 'C-coucou… ça me fait plaisir que tu sois là.']), 'shy', 'joy');
+  if (awayHours >= 24) return script(rng.pick(['Te voilà enfin ! Tu m’as manqué !', 'Waaah, te revoilà ! Il s’en est passé, des choses !']), 'joyful', 'joy');
+  return script(rng.pick(['Coucou ! Te revoilà !', 'Ah, c’est toi ! Coucou !', 'Re-coucou ! J’avais hâte que tu reviennes.']), 'happy', 'joy');
+}
+
 /** Article indéfini (l'indéfini ne s'élide jamais : « un onigiri », « une horloge »). */
 function article(item: ItemDef): string {
   return FEMININE_ITEMS.has(item.id) ? 'une' : 'un';

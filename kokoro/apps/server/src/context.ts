@@ -10,6 +10,9 @@ import { AuthService } from './services/AuthService.ts';
 import { CharacterService } from './services/CharacterService.ts';
 import { CharacterStore } from './services/CharacterStore.ts';
 import { InteractionService } from './services/InteractionService.ts';
+import { PresenceTracker } from './services/PresenceTracker.ts';
+import { SpontaneousService } from './services/SpontaneousService.ts';
+import { VisitService } from './services/VisitService.ts';
 import { WorldService } from './services/WorldService.ts';
 
 export interface Limits {
@@ -32,6 +35,8 @@ export interface AppContext {
   world: WorldService;
   interactions: InteractionService;
   conversation: ConversationEngine;
+  presence: PresenceTracker;
+  visits: VisitService;
   limits: Limits;
 }
 
@@ -46,8 +51,10 @@ export function createContext(input: {
 }): AppContext {
   const memory = new MemoryEngine(input.db, input.embeddings);
   const store = new CharacterStore(input.db, memory);
-  const characters = new CharacterService(input.db, input.clock, store, memory);
+  const presence = new PresenceTracker(input.clock);
+  const characters = new CharacterService(input.db, input.clock, store, memory, presence, new SpontaneousService(input.db));
   const { logger, ...rest } = input;
+  const conversation = new ConversationEngine(input.db, input.ai, new ContextBuilder(input.db, memory), memory, characters, input.clock, logger);
   return {
     ...rest,
     auth: new AuthService(input.db),
@@ -55,6 +62,8 @@ export function createContext(input: {
     characters,
     world: new WorldService(input.db, characters),
     interactions: new InteractionService(input.db, characters, memory),
-    conversation: new ConversationEngine(input.db, input.ai, new ContextBuilder(input.db, memory), memory, characters, input.clock, logger),
+    conversation,
+    presence,
+    visits: new VisitService(input.db, input.clock, characters, conversation, memory, logger),
   };
 }
