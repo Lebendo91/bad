@@ -3,6 +3,7 @@ import type {
   ActivityKind,
   AiStatusView,
   CharacterView,
+  FeedView,
   InventoryItemView,
   MemoryType,
   MemoryView,
@@ -12,6 +13,7 @@ import type {
   ShopItemView,
   UserSettings,
   UserView,
+  VisitView,
   WorldView,
 } from '@kokoro/shared';
 
@@ -61,6 +63,10 @@ export const api = {
   memories: (type?: MemoryType) => request<{ memories: MemoryView[] }>('GET', `/api/character/memories${type ? `?type=${type}` : ''}`),
   pinMemory: (id: string, pinned: boolean) => request<{ ok: true }>('PATCH', `/api/character/memories/${encodeURIComponent(id)}`, { pinned }),
   forgetMemory: (id: string) => request<{ ok: true }>('DELETE', `/api/character/memories/${encodeURIComponent(id)}`),
+
+  visit: () => request<VisitView>('POST', '/api/visit', {}),
+  feed: (after?: string) => request<FeedView>('GET', `/api/feed${after ? `?after=${encodeURIComponent(after)}` : ''}`),
+  readNotifications: () => request<{ updated: number }>('POST', '/api/notifications/read', {}),
 
   chatHistory: () => request<{ messages: MessageView[] }>('GET', '/api/chat/history'),
   gift: (itemId: string) => request<ActionResult>('POST', '/api/character/gift', { itemId }),

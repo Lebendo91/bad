@@ -2,13 +2,16 @@ import { ROOMS } from '@kokoro/shared';
 import { useEffect } from 'react';
 import { useChat } from '../lib/chatStore.ts';
 import { type Panel, useApp } from '../lib/store.ts';
+import { useLifeLoop } from '../lib/useLifeLoop.ts';
 import { EXPRESSION_EMOJI } from '../ui/expressions.ts';
 import { Button, Chip, Gauge, Sheet } from '../ui/kit.tsx';
 import { SpeechBubble } from '../ui/SpeechBubble.tsx';
 import { ActionBar } from './ActionBar.tsx';
 import { ChatDock } from './ChatDock.tsx';
 import { InventoryPanel, ShopPanel } from './itemPanels.tsx';
+import { NotificationsPanel } from './NotificationsPanel.tsx';
 import { MemoriesPanel, ProfilePanel, SettingsPanel } from './panels.tsx';
+import { WelcomeBack } from './WelcomeBack.tsx';
 
 const NEEDS = [
   { key: 'hunger', label: 'Faim', icon: '🍙', color: 'var(--color-peach-300)' },
@@ -25,9 +28,11 @@ const PANEL_TITLES: Record<Exclude<Panel, null>, string> = {
   inventory: 'Offrir un cadeau',
   shop: 'Boutique',
   decor: 'Décoration',
+  notifications: 'Notifications',
 };
 
 const MENU: { id: Exclude<Panel, null>; label: string; icon: string }[] = [
+  { id: 'notifications', label: 'Notifications', icon: '🔔' },
   { id: 'profile', label: 'Profil', icon: '🌸' },
   { id: 'memories', label: 'Souvenirs', icon: '📔' },
   { id: 'settings', label: 'Réglages', icon: '⚙️' },
@@ -37,17 +42,13 @@ export function MainScreen() {
   const character = useApp((s) => s.character);
   const panel = useApp((s) => s.panel);
   const openPanel = useApp((s) => s.openPanel);
-  const refresh = useApp((s) => s.refreshCharacter);
   const loadInventory = useApp((s) => s.loadInventory);
   const stars = useApp((s) => s.stars);
   const ai = useApp((s) => s.ai);
   const chatOpen = useChat((s) => s.open);
+  const unread = useApp((s) => s.unreadNotifications);
 
-  // Rafraîchissement périodique en attendant le canal temps réel.
-  useEffect(() => {
-    const id = window.setInterval(() => void refresh().catch(() => undefined), 20_000);
-    return () => window.clearInterval(id);
-  }, [refresh]);
+  useLifeLoop();
 
   useEffect(() => {
     void loadInventory().catch(() => undefined);
@@ -78,8 +79,23 @@ export function MainScreen() {
           <div className="flex flex-col items-end gap-2">
             <nav className="flex gap-1" aria-label="Menu">
               {MENU.map((m) => (
-                <Button key={m.id} variant="soft" className="size-10 px-0" onClick={() => openPanel(m.id)} aria-label={m.label} title={m.label}>
+                <Button
+                  key={m.id}
+                  variant="soft"
+                  className="relative size-10 px-0"
+                  onClick={() => openPanel(m.id)}
+                  aria-label={m.id === 'notifications' && unread > 0 ? `${m.label} (${unread} non lue${unread > 1 ? 's' : ''})` : m.label}
+                  title={m.label}
+                >
                   <span aria-hidden>{m.icon}</span>
+                  {m.id === 'notifications' && unread > 0 && (
+                    <span
+                      aria-hidden
+                      className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-rose-400 px-1 text-xs font-extrabold text-white"
+                    >
+                      {unread > 9 ? '9+' : unread}
+                    </span>
+                  )}
                 </Button>
               ))}
             </nav>
@@ -96,6 +112,7 @@ export function MainScreen() {
             {character.name} {character.activity.label} · {room.name}
           </p>
           <SpeechBubble />
+          <WelcomeBack />
         </section>
 
         <ActionBar />
@@ -106,6 +123,7 @@ export function MainScreen() {
           {panel === 'settings' && <SettingsPanel />}
           {panel === 'inventory' && <InventoryPanel />}
           {panel === 'shop' && <ShopPanel />}
+          {panel === 'notifications' && <NotificationsPanel />}
         </Sheet>
       </div>
       {chatOpen && <ChatDock />}

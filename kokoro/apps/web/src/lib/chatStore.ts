@@ -96,7 +96,15 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 }));
 
-// À la déconnexion, la conversation de l'ancien compte ne doit pas rester en mémoire.
 useApp.subscribe((state, previous) => {
+  // À la déconnexion, la conversation de l'ancien compte ne doit pas rester en mémoire.
   if (previous.user && !state.user) useChat.getState().reset();
+  // Les prises de parole spontanées rejoignent le fil de la conversation.
+  if (state.incoming !== previous.incoming && state.incoming.length > 0) {
+    useChat.setState((chat) => {
+      const known = new Set(chat.messages.map((m) => m.id));
+      const fresh = state.incoming.filter((m) => !known.has(m.id));
+      return fresh.length > 0 ? { messages: [...chat.messages, ...fresh] } : {};
+    });
+  }
 });

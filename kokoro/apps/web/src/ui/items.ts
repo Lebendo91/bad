@@ -78,3 +78,22 @@ export const SUGGESTIONS: { kind: ActivityKind; label: string; icon: string }[] 
   { kind: 'drink', label: 'Boire quelque chose', icon: '🧃' },
   { kind: 'nap', label: 'Faire une sieste', icon: '💤' },
 ];
+
+/** Pictogrammes des activités (résumé d'absence). */
+export const ACTIVITY_ICONS: Partial<Record<ActivityKind, string>> = {
+  sleep: '😴',
+  nap: '💤',
+  eat: '🍙',
+  drink: '🧃',
+  read: '📖',
+  draw: '🖍️',
+  play: '⚽',
+  listen_music: '🎶',
+  relax: '🛋️',
+  watch_clouds: '☁️',
+  stargaze: '🔭',
+  water_plants: '🪴',
+  cook: '🍳',
+  explore: '🧭',
+  daydream: '💭',
+};
