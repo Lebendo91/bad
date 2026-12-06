@@ -148,11 +148,16 @@ export class InteractionService {
 
   /**
    * Proposer une activité : le personnage accepte si l'idée lui plaît assez au regard de ses
-   * besoins, de son humeur et de sa personnalité (et de son envie de faire plaisir).
+   * besoins, de son humeur et de sa personnalité (et de son envie de faire plaisir). Avec
+   * `objectId`, l'activité se fait avec cet objet-là (touché dans la scène).
    */
-  async suggest(characterId: string, kind: ActivityKind): Promise<{ bubble: BubbleView; accepted: boolean; loaded: LoadedCharacter }> {
+  async suggest(characterId: string, kind: ActivityKind, objectId?: string): Promise<{ bubble: BubbleView; accepted: boolean; loaded: LoadedCharacter }> {
     if (kind === 'idle' || kind === 'greet_user') throw new HttpError(400, 'invalid_activity', 'Activité impossible à proposer.');
     const { loaded, result } = await this.characters.mutate(characterId, async (current, now) => {
+      if (objectId !== undefined) {
+        const target = current.state.objects.find((o) => o.id === objectId);
+        if (!target || !ITEMS[target.itemId]?.affords.includes(kind)) throw new HttpError(400, 'invalid_object', 'Cet objet ne permet pas cette activité.');
+      }
       let state = reanchor(current.state, now);
       const rng = new SeededRandom(state.seed, state.rngCounter);
       let accepted = false;
@@ -160,7 +165,7 @@ export class InteractionService {
       if (!isAsleep(state, now) && !(kind === 'sleep' && !isSleepTime(state, now) && state.needs.energy > 25)) {
         const candidates = buildCandidates(state, now, rng);
         const best = Math.max(...candidates.map((c) => c.score), 0);
-        const option = candidates.filter((c) => c.kind === kind).sort((a, b) => b.score - a.score)[0];
+        const option = candidates.filter((c) => c.kind === kind && (objectId === undefined || c.objectId === objectId)).sort((a, b) => b.score - a.score)[0];
         const goodwill = 0.5 + state.traits.kindness * 0.6 + state.traits.sociability * 0.3 + (state.affection / 100) * 0.8;
         accepted = option !== undefined && option.score >= best - goodwill;
         if (accepted && option) {

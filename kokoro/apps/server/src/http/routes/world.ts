@@ -21,7 +21,7 @@ const DecorBody = z.object({ wallpaper: z.string().max(40).optional(), floor: z.
 const GiftBody = z.object({ itemId: ItemId }).strict();
 const InteractBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pat') }).strict(),
-  z.object({ kind: z.literal('suggest'), activity: z.enum(ACTIVITY_KINDS) }).strict(),
+  z.object({ kind: z.literal('suggest'), activity: z.enum(ACTIVITY_KINDS), objectId: z.string().min(1).max(64).optional() }).strict(),
 ]);
 
 /** Réaction intérieure transmise au modèle, accordée selon le pronom du personnage. */
@@ -109,7 +109,7 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const body = parse(DecorBody, request.body);
     const id = await characters.requireIdForUser(user.id);
     await world.decorate(id, roomId, body);
-    return { world: await world.world(id) };
+    return actionResult(user, id, null);
   });
 
   app.post('/api/character/gift', async (request) => {
@@ -128,7 +128,7 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const user = requireUser(request);
     const body = parse(InteractBody, request.body);
     const id = await characters.requireIdForUser(user.id);
-    const outcome = body.kind === 'pat' ? await interactions.pat(id) : await interactions.suggest(id, body.activity);
+    const outcome = body.kind === 'pat' ? await interactions.pat(id) : await interactions.suggest(id, body.activity, body.objectId);
     return actionResult(user, id, outcome.bubble, outcome.loaded);
   });
 }

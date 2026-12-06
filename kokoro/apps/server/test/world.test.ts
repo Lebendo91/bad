@@ -1,4 +1,4 @@
-import { ITEMS } from '@kokoro/shared';
+import { ITEMS, ROOMS, slotAccepts } from '@kokoro/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appraiseGift } from '../src/AI/EmotionEngine.ts';
 import { TRAITS_BALANCED } from './support/fixtures.ts';
@@ -190,6 +190,33 @@ describe('Cadeaux et interactions', () => {
     const refused = (await send('POST', '/api/character/interact', cookies, { kind: 'suggest', activity: 'play' })).json();
     expect(refused.character.activity.kind).toBe('sleep');
     expect(refused.bubble.expression).toBe('asleep');
+  });
+
+  it('propose une activité avec un objet précis touché dans la scène', async () => {
+    const { cookies } = await hatched();
+    const bedroom = (await get('/api/world', cookies)).json().world.rooms.find((r: { id: string }) => r.id === 'bedroom');
+    const book = bedroom.objects.find((o: { itemId: string }) => o.itemId === 'picture_book');
+    const sketchbook = bedroom.objects.find((o: { itemId: string }) => o.itemId === 'sketchbook');
+
+    // Un second livre, dans une autre pièce : c'est bien celui qu'on a touché qui doit être lu.
+    const living = (await get('/api/world', cookies)).json().world.rooms.find((r: { id: string }) => r.id === 'living');
+    const taken = new Set(living.objects.map((o: { slotId: string }) => o.slotId));
+    const slot = ROOMS.living.slots.find((s) => !taken.has(s.id) && slotAccepts(s, item('manga_volume'), 'living'));
+    const placed = (await send('POST', '/api/world/place', cookies, { itemId: 'manga_volume', roomId: 'living', slotId: slot?.id })).json();
+    const manga = placed.world.rooms.find((r: { id: string }) => r.id === 'living').objects.find((o: { itemId: string }) => o.itemId === 'manga_volume');
+    let accepted = null;
+    for (let attempt = 0; attempt < 8 && !accepted; attempt++) {
+      const res = (await send('POST', '/api/character/interact', cookies, { kind: 'suggest', activity: 'read', objectId: manga.id })).json();
+      if (res.character.activity.kind === 'read') accepted = res.character.activity;
+      t.clock.advance(20 * MIN);
+    }
+    expect(accepted?.objectId).toBe(manga.id);
+    expect(accepted?.roomId).toBe('living');
+    expect(book).toBeDefined();
+
+    // L'objet doit exister et permettre l'activité : pas de refus « pas envie » trompeur.
+    expect((await send('POST', '/api/character/interact', cookies, { kind: 'suggest', activity: 'read', objectId: sketchbook.id })).statusCode).toBe(400);
+    expect((await send('POST', '/api/character/interact', cookies, { kind: 'suggest', activity: 'read', objectId: 'nope' })).statusCode).toBe(400);
   });
 
   it('valide les entrées des interactions', async () => {
