@@ -8,6 +8,7 @@ extends RefCounted
 
 var key: String
 var kind: String
+var variant := 0           ## variante de forme (aspect seulement)
 var node: Node3D
 var props := {}
 var look := {}
@@ -49,4 +50,6 @@ func to_save() -> Dictionary:
 	if spawned:
 		d["kind"] = kind
 		d["spawned"] = true
+		d["variant"] = variant
+		d["home"] = [home_position.x, home_position.y, home_position.z]
 	return d

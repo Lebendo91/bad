@@ -139,8 +139,8 @@ static func ground_raw(x: float, z: float, h: float) -> int:
 		return Ground.DEEP
 	if h < WATER_LEVEL - 0.02:
 		return Ground.SHALLOW
-	# Plancher du nid.
-	if absf(x - HOME.x) < 2.4 and z > HOME.y - 0.4 and z < HOME.y + 2.6:
+	# Plancher du nid (ellipse du plateau, centré 1 m au sud du point HOME).
+	if pow((x - HOME.x) / 2.3, 2.0) + pow((z - HOME.y - 1.0) / 1.75, 2.0) < 1.0:
 		return Ground.WOOD
 	var pd := path_distance(p)
 	var path_edge := PATH_HALF_WIDTH + (MathX.value_noise(x * 1.3, z * 1.3, 77) - 0.5) * 0.35

@@ -7,6 +7,17 @@ const LAYER_STATIC := 1
 const LAYER_MOVABLE := 2
 const LAYER_CREATURE := 4
 
+## Balançoire : hauteur du haut des cordes au-dessus du sol, hauteur du siège.
+const SWING_TOP := 2.75
+const SWING_SEAT := 0.42
+## Pont : longueur, largeur, flèche de l'arche, épaisseur du tablier.
+const BRIDGE_LENGTH := 4.2
+const BRIDGE_WIDTH := 1.2
+const BRIDGE_ARCH := 0.25
+const BRIDGE_DECK := 0.035
+## Grand arbre : échelle des maillages (le corps physique n'est jamais mis à l'échelle).
+const BIG_TREE_SCALE := Vector3(1.45, 1.4, 1.45)
+
 ## Apparence perceptible : couleur principale/secondaire, taille (m), rondeur, élongation,
 ## planéité, aspect duveteux, brillance, enraciné, lueur.
 static func _look(c1: Color, c2: Color, size: float, round_: float, elong: float, flat: float,
@@ -80,9 +91,15 @@ static func _box(size: Vector3) -> BoxShape3D:
 	return s
 
 
-static func create(kind: String, variant: int) -> WorldEntity:
+## Hauteur du dessus du tablier du pont à l'abscisse x (repère du pont, x le long du pont).
+static func bridge_deck_y(x: float) -> float:
+	return BRIDGE_ARCH * (1.0 - pow(2.0 * x / BRIDGE_LENGTH, 2.0)) + BRIDGE_DECK
+
+
+static func create(kind: String, variant: int, key := "") -> WorldEntity:
 	var e := WorldEntity.new()
 	e.kind = kind
+	e.variant = variant
 	var outline := Mats.toon(1.0)
 	var thin := Mats.toon(0.65)
 	var fine := Mats.toon(0.5, 0.05)
@@ -95,7 +112,8 @@ static func create(kind: String, variant: int) -> WorldEntity:
 			e.props = {"rigid": 0.35, "buoyancy": 0.95, "resonance": 0.25, "sound": "thump", "mass": 0.25}
 			e.look = _look(Palette.APPLE_RED, Palette.PAPER_LIGHT, 0.13, 1.0, 0.0, 0.0, 0.0, 0.45)
 		"pebble":
-			var b := _rigid(e, _sphere(0.052), 0.35, 0.12, 0.8)
+			# Cylindre bas : un caillou plat glisse et s'arrête, il ne roule pas sans fin.
+			var b := _rigid(e, _cyl(0.058, 0.07), 0.35, 0.12, 0.8)
 			_mesh(b, PropMeshes.pebble(variant), thin)
 			e.radius = 0.06
 			e.props = {"rigid": 1.0, "buoyancy": 0.0, "resonance": 0.4, "sound": "clack", "mass": 0.35}
@@ -108,13 +126,17 @@ static func create(kind: String, variant: int) -> WorldEntity:
 			e.props = {"rigid": 0.5, "buoyancy": 0.8, "edible": 0.35, "taste": 0.8, "fragrance": 0.35, "resonance": 0.1, "sound": "thud", "mass": 0.15}
 			e.look = _look(Palette.APPLE_RED, Palette.LEAF, 0.06, 0.95, 0.05, 0.05, 0.0, 0.6)
 		"pinecone":
-			var b := _rigid(e, _sphere(0.04), 0.05, 0.3, 0.9)
+			var cap := CapsuleShape3D.new()
+			cap.radius = 0.034
+			cap.height = 0.12
+			var b := _rigid(e, cap, 0.05, 0.3, 0.9)
+			b.get_child(0).rotation_degrees = Vector3(0, 0, 90)
 			_mesh(b, PropMeshes.pinecone(variant), thin)
 			e.radius = 0.05
 			e.props = {"rigid": 0.6, "buoyancy": 0.9, "taste": -0.6, "resonance": 0.15, "sound": "clack", "mass": 0.05}
 			e.look = _look(Palette.WOOD_DARK, Palette.WOOD, 0.06, 0.5, 0.6, 0.0, 0.5, 0.0)
 		"shell":
-			var b := _rigid(e, _sphere(0.035), 0.06, 0.15, 0.8)
+			var b := _rigid(e, _cyl(0.04, 0.032), 0.06, 0.15, 0.8, Vector3(0, 0.012, 0))
 			_mesh(b, PropMeshes.shell(variant), thin)
 			e.radius = 0.045
 			e.props = {"rigid": 0.9, "buoyancy": 0.0, "resonance": 0.3, "sound": "tink", "mass": 0.06}
@@ -196,21 +218,27 @@ static func create(kind: String, variant: int) -> WorldEntity:
 				leaf_a = Palette.PINK.darkened(0.06)
 				leaf_b = Palette.PINK.lightened(0.12)
 			var parts: Array = PropMeshes.tree_round(variant, leaf_a, leaf_b)
-			var b := _static(e, _cyl(0.26, 2.6), Vector3(0, 1.3, 0))
-			_mesh(b, parts[0], outline, "Trunk")
+			var big := kind == "big_tree"
+			# Le corps statique n'est jamais mis à l'échelle (interdit en physique) : seuls les
+			# maillages du grand arbre le sont, sa collision est un cylindre plus large.
+			var b := _static(e, _cyl(0.38, 3.6) if big else _cyl(0.26, 2.6), Vector3(0, 1.8 if big else 1.3, 0))
+			var trunk := _mesh(b, parts[0], outline, "Trunk")
 			var crown := _mesh(b, parts[1], Mats.toon(1.0, 0.025), "Crown")
-			if kind == "big_tree":
-				b.scale = Vector3(1.45, 1.4, 1.45)
-			e.radius = 0.3
-			e.top_height = float(parts[2])
+			if big:
+				trunk.scale = BIG_TREE_SCALE
+				crown.scale = BIG_TREE_SCALE
+			e.radius = 0.42 if big else 0.3
+			e.top_height = float(parts[2]) * (BIG_TREE_SCALE.y if big else 1.0)
 			e.props = {"rigid": 0.9, "shakeable": true, "resonance": 0.1, "sound": "rustle", "grows": true}
 			var lc := leaf_a.lerp(leaf_b, 0.5)
-			e.look = _look(lc, Palette.BARK, 2.2, 0.75, 0.55, 0.0, 0.55, 0.0, 1.0)
+			e.look = _look(lc, Palette.BARK, 3.0 if big else 2.2, 0.75, 0.55, 0.0, 0.55, 0.0, 1.0)
 			if kind == "apple_tree":
 				e.props["fruit"] = "apple"
+				e.props["fruits_max"] = 4
 				e.state = {"fruits": 4}
 				e.look["c2"] = Palette.APPLE_RED
-				_add_tree_fruits(crown, float(parts[2]))
+				var fruits := _mesh(crown, PropMeshes.tree_apples(4, float(parts[2])), Mats.toon(0.65), "Fruits")
+				fruits.set_meta("top", float(parts[2]))
 		"pine":
 			var parts: Array = PropMeshes.tree_pine(variant)
 			var b := _static(e, _cyl(0.24, 2.0), Vector3(0, 1.0, 0))
@@ -218,7 +246,7 @@ static func create(kind: String, variant: int) -> WorldEntity:
 			_mesh(b, parts[1], Mats.toon(1.0, 0.02), "Crown")
 			e.radius = 0.28
 			e.top_height = float(parts[2])
-			e.props = {"rigid": 0.9, "shakeable": true, "resonance": 0.1, "sound": "rustle", "drops": "pinecone"}
+			e.props = {"rigid": 0.9, "shakeable": true, "resonance": 0.1, "sound": "rustle", "drops": "pinecone", "cones_max": 2}
 			e.look = _look(Palette.PINE, Palette.BARK, 2.0, 0.45, 0.8, 0.0, 0.6, 0.0, 1.0)
 			e.state = {"cones": 2}
 		"birch":
@@ -334,29 +362,100 @@ static func create(kind: String, variant: int) -> WorldEntity:
 		"swing":
 			var b := _static(e, null)
 			var seat := _mesh(b, PropMeshes.swing_seat(), outline, "Seat")
-			seat.position = Vector3(0, 0.42, 0)
+			seat.position = Vector3(0, SWING_SEAT, 0)
 			for sx in [-0.21, 0.21]:
-				var rope := _mesh(b, PropMeshes.rope(2.9), thin, "Rope")
-				rope.position = Vector3(sx, 3.33, 0)
+				var rope := _mesh(b, PropMeshes.rope(SWING_TOP - SWING_SEAT - 0.02), thin, "Rope")
+				rope.position = Vector3(sx, SWING_TOP, 0)
 			e.radius = 0.3
 			e.top_height = 0.45
 			e.props = {"sit_ok": true, "springy": true, "rigid": 0.6, "resonance": 0.1, "sound": "creak"}
 			e.look = _look(Palette.WOOD, Palette.WOOD_LIGHT, 0.3, 0.2, 0.7, 0.7, 0.0, 0.1)
+		# --- Constructions -----------------------------------------------------------------------
+		"nest":
+			var b := _static(e, null)
+			var parts: Array = PropMeshes.nest_hut()
+			_mesh(b, parts[0], outline, "Base")
+			var roof := _mesh(b, parts[1], Mats.toon(1.0, 0.0, 0.3), "Roof")
+			roof.set_meta("roof", true)
+			_nest_collisions(b)
+			e.radius = PropMeshes.NEST_RADII_BOTTOM.x
+			e.top_height = PropMeshes.NEST_FLOOR_TOP
+			e.props = {"rigid": 0.8, "resonance": 0.2, "sound": "thock", "shelter": true, "climbable": true}
+			e.look = _look(Color("ecd6a8"), Palette.WOOD, 2.4, 0.8, 0.3, 0.3, 0.6, 0.0, 1.0)
+		"bridge":
+			var b := _static(e, null)
+			_mesh(b, PropMeshes.bridge(BRIDGE_LENGTH, BRIDGE_WIDTH), outline, "Bridge")
+			_bridge_collisions(b)
+			e.radius = BRIDGE_LENGTH * 0.5
+			e.top_height = bridge_deck_y(0.0)
+			e.props = {"rigid": 0.8, "resonance": 0.3, "sound": "thock", "climbable": true}
+			e.look = _look(Palette.WOOD, Palette.WOOD_LIGHT, 2.1, 0.2, 0.9, 0.7, 0.0, 0.1, 1.0)
 		_:
 			push_error("EntityFactory: sorte inconnue %s" % kind)
 			return null
 	e.node.name = kind
+	e.node.set_meta("variant", variant)
+	if key != "":
+		e.key = key
+		e.node.name = key
+		e.node.set_meta("entity_key", key)
 	return e
 
 
-static func _add_tree_fruits(crown: MeshInstance3D, top: float) -> void:
-	var holder := Node3D.new()
-	holder.name = "Fruits"
-	crown.add_child(holder)
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.4
-		var mi := MeshInstance3D.new()
-		mi.mesh = PropMeshes.apple()
-		mi.material_override = Mats.toon(0.65)
-		mi.position = Vector3(cos(a) * 1.25, top - 0.7 + (i % 2) * 0.35, sin(a) * 1.2)
-		holder.add_child(mi)
+## Collisions du nid : plancher en tronc de cône elliptique convexe (rampe franchissable),
+## poteaux et muret arrière. Pas de collision sur le toit.
+static func _nest_collisions(b: StaticBody3D) -> void:
+	var pts := PackedVector3Array()
+	var c := PropMeshes.NEST_CENTER
+	for i in 20:
+		var a := TAU * i / 20.0
+		pts.append(c + Vector3(cos(a) * PropMeshes.NEST_RADII_BOTTOM.x, PropMeshes.NEST_FLOOR_BOTTOM, sin(a) * PropMeshes.NEST_RADII_BOTTOM.y))
+		pts.append(c + Vector3(cos(a) * PropMeshes.NEST_RADII_TOP.x, PropMeshes.NEST_FLOOR_TOP, sin(a) * PropMeshes.NEST_RADII_TOP.y))
+	var floor_shape := ConvexPolygonShape3D.new()
+	floor_shape.points = pts
+	var cs := CollisionShape3D.new()
+	cs.name = "Floor"
+	cs.shape = floor_shape
+	b.add_child(cs)
+	for p in PropMeshes.nest_posts():
+		var post := CollisionShape3D.new()
+		post.name = "Post"
+		post.shape = _cyl(0.07, PropMeshes.NEST_POST_HEIGHT)
+		post.position = p + Vector3(0, PropMeshes.NEST_POST_HEIGHT * 0.5, 0)
+		b.add_child(post)
+	for xf in PropMeshes.nest_planks():
+		var plank := CollisionShape3D.new()
+		plank.name = "Plank"
+		plank.shape = _box(PropMeshes.NEST_PLANK_SIZE)
+		plank.transform = xf
+		b.add_child(plank)
+
+
+## Collisions du pont : tablier en dalles convexes qui suivent l'arche (l'eau passe
+## dessous), garde-corps de chaque côté.
+static func _bridge_collisions(b: StaticBody3D) -> void:
+	var n := 8
+	var hw := BRIDGE_WIDTH * 0.5
+	for k in n:
+		var x0 := -BRIDGE_LENGTH * 0.5 + BRIDGE_LENGTH * k / n
+		var x1 := x0 + BRIDGE_LENGTH / n
+		var pts := PackedVector3Array()
+		for z in [-hw, hw]:
+			for x in [x0, x1]:
+				var y := bridge_deck_y(x)
+				pts.append(Vector3(x, y, z))
+				pts.append(Vector3(x, y - 0.15, z))
+		var slab := ConvexPolygonShape3D.new()
+		slab.points = pts
+		var cs := CollisionShape3D.new()
+		cs.name = "Deck"
+		cs.shape = slab
+		b.add_child(cs)
+	var top := bridge_deck_y(0.0) + 0.58
+	var bottom := BRIDGE_DECK + 0.04
+	for sz in [-hw, hw]:
+		var rail := CollisionShape3D.new()
+		rail.name = "Rail"
+		rail.shape = _box(Vector3(BRIDGE_LENGTH, top - bottom, 0.08))
+		rail.position = Vector3(0, (top + bottom) * 0.5, sz)
+		b.add_child(rail)

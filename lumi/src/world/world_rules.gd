@@ -70,7 +70,7 @@ func act(verb: String, actor: Node3D, target: WorldEntity, params := {}) -> Dict
 		"push":
 			await _push(actor, target, o, float(params.get("force", 1.0)))
 		"pick_up":
-			_pick_up(actor, target, o)
+			await _pick_up(actor, target, o)
 		"drop":
 			await _release(actor, o, Vector3.ZERO)
 		"throw":
@@ -78,7 +78,7 @@ func act(verb: String, actor: Node3D, target: WorldEntity, params := {}) -> Dict
 			var f := float(params.get("force", 1.0))
 			await _release(actor, o, (MathX.flat(dir).normalized() * 2.2 + Vector3.UP * 1.6) * f)
 		"eat":
-			_eat(actor, target, o)
+			await _eat(actor, target, o)
 		"shake":
 			await _shake(actor, target, o, 1.0)
 		"sit_on":
@@ -97,8 +97,25 @@ func act(verb: String, actor: Node3D, target: WorldEntity, params := {}) -> Dict
 
 # --- Implémentations -------------------------------------------------------------------------
 
+## Un être vivant farouche (grenouille, papillon...) s'enfuit dès qu'on s'en approche trop.
+static func is_skittish(e: WorldEntity) -> bool:
+	return bool(e.prop("alive", false)) and bool(e.prop("skittish", false))
+
+
+func _flee(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
+	var v: PackedFloat32Array = o["v"]
+	await world.frog_flee(e, actor.global_position)
+	v[Fx.MOVED] = 1.0
+	v[Fx.SOUND] = 0.4
+	v[Fx.ACHIEVED] = 0.0
+	o["events"].append("fled")
+
+
 func _touch(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
 	var v: PackedFloat32Array = o["v"]
+	if is_skittish(e):
+		await _flee(actor, e, o)
+		return
 	v[Fx.HARDNESS] = float(e.prop("rigid", 0.5)) + _noise()
 	v[Fx.ACHIEVED] = 1.0
 	var res := float(e.prop("resonance", 0.0))
@@ -131,13 +148,7 @@ func _touch(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
 		world.refresh_entity_visual(e)
 		v[Fx.TRANSFORMED] = 1.0
 		o["events"].append("dispersed")
-	if e.kind == "frog":
-		await world.frog_flee(e, actor.global_position)
-		v[Fx.MOVED] = 1.0
-		v[Fx.SOUND] = 0.4
-		v[Fx.ACHIEVED] = 0.0
-		o["events"].append("fled")
-	if e.movable and not e.props.get("held", false):
+	if e.movable and not bool(e.state.get("held", false)):
 		# Une petite tape fait bouger un peu les objets légers.
 		var rb := e.node as RigidBody3D
 		if rb and float(e.prop("mass", 1.0)) < 0.4:
@@ -150,14 +161,11 @@ func _touch(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
 
 func _push(actor: Node3D, e: WorldEntity, o: Dictionary, force: float) -> void:
 	var v: PackedFloat32Array = o["v"]
+	if is_skittish(e):
+		await _flee(actor, e, o)
+		return
 	v[Fx.HARDNESS] = float(e.prop("rigid", 0.5)) + _noise()
 	var dir := MathX.flat(e.position() - actor.global_position).normalized()
-	if e.kind == "frog":
-		await world.frog_flee(e, actor.global_position)
-		v[Fx.MOVED] = 1.0
-		v[Fx.SOUND] = 0.4
-		o["events"].append("fled")
-		return
 	if e.movable:
 		var rb := e.node as RigidBody3D
 		var before := rb.global_position
@@ -232,10 +240,14 @@ func _shake(actor: Node3D, e: WorldEntity, o: Dictionary, strength: float) -> vo
 
 func _pick_up(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
 	var v: PackedFloat32Array = o["v"]
-	v[Fx.HARDNESS] = float(e.prop("rigid", 0.5)) + _noise()
 	if actor.get("held") != null:
 		o["fail"] = "mains prises"
 		return
+	if is_skittish(e):
+		await _flee(actor, e, o)
+		o["fail"] = "s'est enfui"
+		return
+	v[Fx.HARDNESS] = float(e.prop("rigid", 0.5)) + _noise()
 	if not e.movable:
 		o["fail"] = "enraciné" if float(e.look.get("rooted", 0.0)) > 0.5 else "trop lourd"
 		return
@@ -282,6 +294,11 @@ func _release(actor: Node3D, o: Dictionary, velocity: Vector3) -> void:
 
 func _eat(actor: Node3D, e: WorldEntity, o: Dictionary) -> void:
 	var v: PackedFloat32Array = o["v"]
+	if bool(e.prop("alive", false)):
+		# On ne mange jamais un être vivant : il s'enfuit.
+		await _flee(actor, e, o)
+		o["fail"] = "vivant"
+		return
 	var rigid := float(e.prop("rigid", 0.5))
 	v[Fx.HARDNESS] = rigid + _noise()
 	if rigid > 0.85:
@@ -386,6 +403,8 @@ func _pour(actor: Node3D, target: WorldEntity, o: Dictionary) -> void:
 	if target != null and target.prop("grows", false):
 		target.state["watered_at"] = SimClock.world_time
 		target.state["bloom"] = minf(1.3, float(target.state.get("bloom", 1.0)) + 0.3)
+		# Pic de floraison mémorisé : World.update_world le fait redescendre vers 1 en un jour.
+		target.state["bloom_peak"] = target.state["bloom"]
 		if target.state.has("berries"):
 			target.state["berries"] = mini(int(target.prop("berries_max", 8)), int(target.state["berries"]) + 2)
 		world.refresh_entity_visual(target)

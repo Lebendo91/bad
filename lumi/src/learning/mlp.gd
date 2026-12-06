@@ -36,7 +36,8 @@ var _gb: Array[PackedVector4Array] = []
 ## layer_sizes vide : réseau vide (utilisé par from_dict).
 func _init(layer_sizes: Array = [], rng_seed: int = 0) -> void:
 	if layer_sizes.size() >= 2:
-		sizes = PackedInt32Array(layer_sizes)
+		for s in layer_sizes:
+			sizes.append(int(s))
 		seed = rng_seed
 		_allocate()
 		_xavier_init()
@@ -75,6 +76,26 @@ func forward(x: PackedFloat32Array) -> PackedFloat32Array:
 ## Un pas d'Adam sur un lot (MSE). xs, ys : tableaux de PackedFloat32Array.
 ## Renvoie l'erreur quadratique moyenne du lot AVANT la mise à jour.
 func train_batch(xs: Array, ys: Array, lr: float) -> float:
+	if mini(xs.size(), ys.size()) == 0 or layer_count() == 0:
+		return 0.0
+	var loss := _accumulate(xs, ys)
+	_adam_step(lr)
+	return loss
+
+
+## Gradient de la MSE du lot par rapport aux paramètres (ordre de get_params), sans mise à
+## jour : sert aux vérifications par différences finies.
+func gradient(xs: Array, ys: Array) -> PackedFloat32Array:
+	_accumulate(xs, ys)
+	var g := _flatten(_gw, _gb)
+	for l in layer_count():
+		_gw[l].fill(Vector4.ZERO)
+		_gb[l].fill(Vector4.ZERO)
+	return g
+
+
+## Propagation avant + rétropropagation : ajoute le gradient du lot aux accumulateurs.
+func _accumulate(xs: Array, ys: Array) -> float:
 	var n := mini(xs.size(), ys.size())
 	var nl := layer_count()
 	if n == 0 or nl == 0:
@@ -104,7 +125,6 @@ func train_batch(xs: Array, ys: Array, lr: float) -> float:
 			d[j4] = v
 		for l in range(nl - 1, -1, -1):
 			d = _layer_backward(l, acts[l], d, l > 0)
-	_adam_step(lr)
 	return total / float(n * nout)
 
 

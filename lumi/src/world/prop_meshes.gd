@@ -85,8 +85,9 @@ static func tree_birch(variant: int) -> Array:
 	return res
 
 
-static func bush(variant: int, leaf_a: Color, leaf_b: Color, dots: Color = Color(0, 0, 0, 0)) -> ArrayMesh:
-	var key := "bush_%d_%s_%s" % [variant, leaf_a.to_html(), dots.to_html()]
+## Buisson. dot_count : nombre de baies visibles (0 = aucune), pour refléter la cueillette.
+static func bush(variant: int, leaf_a: Color, leaf_b: Color, dots: Color = Color(0, 0, 0, 0), dot_count := 14) -> ArrayMesh:
+	var key := "bush_%d_%s_%s_%d" % [variant, leaf_a.to_html(), dots.to_html(), dot_count]
 	return _cached(key, func():
 		var m := MeshKit.new()
 		var s := 0.8 + MathX.hash01(variant * 3) * 0.4
@@ -94,7 +95,7 @@ static func bush(variant: int, leaf_a: Color, leaf_b: Color, dots: Color = Color
 		m.add_blob(_x(Vector3(0.42, 0.28, 0.15) * s), Vector3(0.42, 0.36, 0.42) * s, 1, leaf_a, leaf_b, 0.12, 2.0, variant + 3)
 		m.add_blob(_x(Vector3(-0.38, 0.26, -0.12) * s), Vector3(0.4, 0.33, 0.4) * s, 1, leaf_a, leaf_b, 0.12, 2.0, variant + 5)
 		if dots.a > 0.0:
-			for i in 14:
+			for i in mini(dot_count, 14):
 				var a := MathX.hash01(variant * 31 + i) * TAU
 				var y := 0.2 + MathX.hash01(variant * 37 + i) * 0.45
 				var r := 0.55 * sqrt(1.0 - pow((y - 0.38) / 0.5, 2.0)) + 0.02
@@ -165,6 +166,7 @@ static func lily_pad(variant: int) -> ArrayMesh:
 
 ## Fleur interactive. kind : daisy, poppy, bluebell, tulip, sunflower, lavender, dandelion.
 static func flower(kind: String, variant: int, bloom := 1.0) -> ArrayMesh:
+	bloom = snappedf(clampf(bloom, 0.0, 1.3), 0.1)
 	var key := "flower_%s_%d_%.1f" % [kind, variant, bloom]
 	return _cached(key, func():
 		var m := MeshKit.new()
@@ -204,7 +206,11 @@ static func flower(kind: String, variant: int, bloom := 1.0) -> ArrayMesh:
 			var a := TAU * (MathX.hash01(variant * 7 + i) + i * 0.5)
 			var p := stem[1] + Vector3(cos(a), 0, sin(a)) * 0.045
 			m.add_blob(_x(p, Vector3(0, rad_to_deg(-a), -25)), Vector3(0.06, 0.012, 0.025) * (2.0 if kind == "sunflower" else 1.0), 1, Palette.LEAF_DARK, Palette.LEAF, 0.0, 1.0, 0, true)
-		var b := clampf(bloom, 0.3, 1.0)
+		var b := clampf(bloom, 0.3, 1.3)
+		if bloom < 0.15:
+			# Fleur défleurie (pissenlit soufflé) : il ne reste qu'un petit réceptacle vert.
+			m.add_blob(_x(top + Vector3(0, 0.01, 0)), Vector3(0.016, 0.012, 0.016), 1, Palette.LEAF_DARK, Palette.LEAF, 0.0, 1.0, 0, true)
+			return m.commit()
 		match kind:
 			"tulip":
 				for i in 4:
@@ -504,25 +510,119 @@ static func rope(length: float) -> ArrayMesh:
 		return m.commit())
 
 
-## Le nid de Lumi : plancher rond, dôme de chaume sur poteaux, petit muret arrière.
-static func nest_hut() -> ArrayMesh:
-	return _cached("nest_hut", func():
+## Géométrie du nid (repère local du nid, ouverture vers le nord −Z), partagée avec ses
+## collisions (EntityFactory) et le masquage du toit par la caméra (World).
+const NEST_CENTER := Vector3(0.0, 0.0, 1.0)          ## centre du plancher
+const NEST_FLOOR_TOP := 0.165                         ## hauteur du plancher
+const NEST_FLOOR_BOTTOM := -0.12                      ## base enterrée du plancher
+const NEST_RADII_BOTTOM := Vector2(2.35, 1.8)         ## demi-axes à la base (x, z)
+const NEST_RADII_TOP := Vector2(1.78, 1.24)           ## demi-axes du dessus plat (x, z)
+const NEST_ROOF_CENTER := Vector3(0.0, 1.62, 1.1)
+const NEST_ROOF_RADII := Vector3(2.45, 0.85, 1.95)
+const NEST_ROOF_UNDERSIDE := 0.22                     ## aplatissement du dessous du dôme
+const NEST_POST_HEIGHT := 1.55
+const NEST_PLANK_SIZE := Vector3(0.42, 0.6, 0.07)
+
+
+## Pieds des poteaux du nid (5 poteaux en arc côté sud).
+static func nest_posts() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in 5:
+		var a := PI * (0.05 + 0.9 * i / 4.0)
+		out.append(Vector3(cos(a) * 1.85, 0.0, 1.0 + sin(a) * 1.35))
+	return out
+
+
+## Planches du muret arrière (transformations dans le repère du nid).
+static func nest_planks() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i in 9:
+		var a := PI * (i / 8.0)
+		var p := Vector3(cos(a) * 1.95, 0.32, 1.0 + sin(a) * 1.45)
+		if p.z > 1.3:
+			out.append(_x(p, Vector3(0, rad_to_deg(-a) + 90.0, (MathX.hash01(i) - 0.5) * 6.0)))
+	return out
+
+
+## Plateau en tronc de cône elliptique (bord en pente douce, dessus plat).
+static func _platform(m: MeshKit, center: Vector3, rb: Vector2, rt: Vector2, y0: float, y1: float, segs: int) -> void:
+	var base := m.verts.size()
+	var rings := [[rb, y0], [rt, y1], [rt * 0.62, y1 + 0.004], [rt * 0.3, y1 + 0.006]]
+	for k in rings.size():
+		var r: Vector2 = rings[k][0]
+		var y: float = rings[k][1]
+		for i in segs:
+			var a := TAU * i / segs
+			m.verts.append(center + Vector3(cos(a) * r.x, y, sin(a) * r.y))
+			var c := Palette.WOOD_DARK if k == 0 else Palette.WOOD_LIGHT.lerp(Palette.WOOD, 0.25 * float(k % 2))
+			c.a = 0.0
+			m.colors.append(c)
+	var tip := m.verts.size()
+	m.verts.append(center + Vector3(0, y1 + 0.007, 0))
+	m.colors.append(Color(Palette.WOOD_LIGHT, 0.0))
+	for k in rings.size() - 1:
+		for i in segs:
+			var a := base + k * segs + i
+			var b := base + k * segs + (i + 1) % segs
+			var c := base + (k + 1) * segs + (i + 1) % segs
+			var d := base + (k + 1) * segs + i
+			var out := (m.verts[a] - center) * Vector3(1, 0, 1) + Vector3.UP * (0.6 if k == 0 else 4.0)
+			m._tri_dir(a, b, c, out)
+			m._tri_dir(a, c, d, out)
+	var last := base + (rings.size() - 1) * segs
+	for i in segs:
+		m._tri_dir(last + i, last + (i + 1) % segs, tip, Vector3.UP)
+
+
+## Le nid de Lumi : [base (plancher, poteaux, muret), toit (dôme de chaume)].
+## Le toit est un maillage séparé pour pouvoir être masqué quand la caméra passe dessous.
+static func nest_hut() -> Array:
+	if _cache.has("nest_hut"):
+		return _cache["nest_hut"]
+	var m := MeshKit.new()
+	_platform(m, NEST_CENTER, NEST_RADII_BOTTOM, NEST_RADII_TOP, NEST_FLOOR_BOTTOM, NEST_FLOOR_TOP, 28)
+	for p in nest_posts():
+		m.add_tube(Transform3D.IDENTITY, PackedVector3Array([p + Vector3(0, -0.1, 0), p + Vector3(0, 0.8, 0), p + Vector3(0, NEST_POST_HEIGHT, 0)]), MeshKit.radii_taper(3, 0.065, 0.05), 6, Palette.WOOD_DARK, Palette.WOOD, false, false)
+	for i in nest_planks().size():
+		var xf: Transform3D = nest_planks()[i]
+		var c := Palette.vary(Palette.WOOD, i * 7, 0.05)
+		m.add_box(xf, NEST_PLANK_SIZE, 0.4, c.darkened(0.06), c.lightened(0.05))
+	var roof := MeshKit.new()
+	var roof_c := Color("ecd6a8")
+	var start := roof.verts.size()
+	roof.add_blob(_x(NEST_ROOF_CENTER), NEST_ROOF_RADII, 2, roof_c.darkened(0.1), roof_c.lightened(0.05), 0.05, 2.4, 7)
+	# Dessous aplati : le dôme repose sur les poteaux et laisse voir l'intérieur.
+	for i in range(start, roof.verts.size()):
+		var v := roof.verts[i]
+		if v.y < NEST_ROOF_CENTER.y:
+			v.y = NEST_ROOF_CENTER.y - (NEST_ROOF_CENTER.y - v.y) * NEST_ROOF_UNDERSIDE
+			roof.verts[i] = v
+	# Deux rangs de chaume dessinés (anneaux fins qui suivent le dôme).
+	for k in 2:
+		var dy := 0.22 + k * 0.3
+		var f := sqrt(1.0 - pow(dy / NEST_ROOF_RADII.y, 2.0)) * 1.015
+		var ring := PackedVector3Array()
+		for i in 33:
+			var a := TAU * i / 32.0
+			ring.append(NEST_ROOF_CENTER + Vector3(cos(a) * NEST_ROOF_RADII.x * f, dy, sin(a) * NEST_ROOF_RADII.z * f))
+		roof.add_tube(Transform3D.IDENTITY, ring, MeshKit.radii_taper(ring.size(), 0.03, 0.03), 4, roof_c.darkened(0.14), roof_c.darkened(0.14), false, false)
+	roof.add_blob(_x(NEST_ROOF_CENTER + Vector3(0, NEST_ROOF_RADII.y - 0.04, 0)), Vector3(0.26, 0.2, 0.26), 1, Palette.CORAL.darkened(0.05), Palette.CORAL)
+	var res := [m.commit(), roof.commit()]
+	_cache["nest_hut"] = res
+	return res
+
+
+## Pommes accrochées dans le houppier d'un pommier (count de 0 à 4).
+static func tree_apples(count: int, top: float) -> ArrayMesh:
+	return _cached("tree_apples_%d_%.2f" % [count, top], func():
 		var m := MeshKit.new()
-		m.add_blob(_x(Vector3(0, 0.02, 1.0)), Vector3(2.3, 0.14, 1.75), 2, Palette.WOOD_DARK, Palette.WOOD_LIGHT, 0.02, 1.0, 3)
-		var roof_c := Color("e9cf9c")
-		for i in 5:
-			var a := PI * (0.05 + 0.9 * i / 4.0)
-			var p := Vector3(cos(a) * 1.85, 0.0, 1.0 + sin(a) * 1.35)
-			m.add_tube(Transform3D.IDENTITY, PackedVector3Array([p, p + Vector3(0, 0.9, 0), p + Vector3(0, 1.55, 0)]), MeshKit.radii_taper(3, 0.06, 0.05), 6, Palette.WOOD_DARK, Palette.WOOD, false, false)
-		# Muret arrière (planches).
-		for i in 9:
-			var a := PI * (0.0 + i / 8.0)
-			var p := Vector3(cos(a) * 1.95, 0.32, 1.0 + sin(a) * 1.45)
-			if p.z > 1.3:
-				m.add_box(_x(p, Vector3(0, rad_to_deg(-a) + 90.0, (MathX.hash01(i) - 0.5) * 6.0)), Vector3(0.42, 0.6, 0.07), 0.4, Palette.WOOD, Palette.WOOD_LIGHT)
-		# Dôme de chaume.
-		m.add_blob(_x(Vector3(0, 1.62, 1.1)), Vector3(2.45, 0.85, 1.95), 2, roof_c.darkened(0.08), roof_c.lightened(0.06), 0.06, 2.4, 7)
-		m.add_blob(_x(Vector3(0, 2.32, 1.1)), Vector3(0.3, 0.25, 0.3), 1, Palette.CORAL.darkened(0.05), Palette.CORAL)
+		for i in clampi(count, 0, 4):
+			var a := TAU * i / 4.0 + 0.4
+			var p := Vector3(cos(a) * 1.25, top - 0.7 + (i % 2) * 0.35, sin(a) * 1.2)
+			m.add_blob(_x(p), Vector3(0.075, 0.068, 0.075), 1, Palette.APPLE_RED.darkened(0.06), Palette.APPLE_RED.lightened(0.08))
+		if count <= 0:
+			# Maillage vide impossible : un point invisible au cœur du houppier.
+			m.add_blob(_x(Vector3(0, top, 0)), Vector3(0.001, 0.001, 0.001), 0, Palette.LEAF, Palette.LEAF)
 		return m.commit())
 
 
