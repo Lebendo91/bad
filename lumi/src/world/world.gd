@@ -30,6 +30,8 @@ const FX_PATH := "res://src/world/fx_layer.gd"
 const AMBIENT_PATH := "res://src/world/ambient_life.gd"
 const DAY_NIGHT_PATH := "res://src/world/day_night.gd"
 const AMBIENCE_PATH := "res://src/audio/ambience.gd"
+const SOUND_BANK_PATH := "res://src/audio/sound_bank.gd"
+const SYNTH_PATH := "res://src/audio/synth.gd"
 
 const TREE_KINDS := ["tree", "pine", "birch", "big_tree", "apple_tree", "cherry_tree"]
 const FLOWER_KINDS := ["daisy", "poppy", "bluebell", "tulip", "sunflower", "lavender", "dandelion"]
@@ -38,7 +40,7 @@ const STEP_SOUNDS := ["step_grass", "step_grass", "step_path", "step_sand", "ste
 
 var terrain: Terrain
 var rules: WorldRules
-var sounds: SoundBank
+var sounds = null            ## SoundBank (chargée par chemin : l'audio reste facultatif)
 var fx = null                ## FxLayer (optionnel)
 var ambient = null           ## AmbientLife (optionnel)
 var day_night = null         ## DayNight (optionnel)
@@ -78,7 +80,7 @@ var _reeds: Array[Transform3D] = []
 var _lilies: Array[Transform3D] = []
 var _gravity := 9.8
 
-static var _shared_sounds: SoundBank
+static var _shared_sounds = null
 
 
 # =============================================================================================
@@ -276,7 +278,7 @@ func _place_meadow() -> void:
 	while placed < 25 and guard < 300:
 		guard += 1
 		var center := c + Vector2(_rng.randf_range(-12.0, 12.0), _rng.randf_range(-9.0, 9.0))
-		var kind: String = kinds[_rng.randi() % kinds.size()]
+		var kind: String = "sunflower" if guard == 1 else kinds[_rng.randi() % kinds.size()]
 		var n := _rng.randi_range(1, 2) if kind in ["tulip", "sunflower"] else _rng.randi_range(2, 5)
 		for i in n:
 			if placed >= 25:
@@ -829,8 +831,11 @@ func _build_shadow_layer() -> void:
 func _setup_audio() -> void:
 	if bool(quality.get("sounds", true)):
 		if _shared_sounds == null:
-			_shared_sounds = SoundBank.new()
-			_shared_sounds.generate_async()
+			# La banque dépend de Synth : les deux doivent se compiler.
+			var sb := _load_script(SOUND_BANK_PATH) if _load_script(SYNTH_PATH) else null
+			if sb:
+				_shared_sounds = sb.new()
+				_shared_sounds.generate_async()
 		sounds = _shared_sounds
 	var bus := "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	for i in SFX_POOL:
@@ -988,8 +993,8 @@ func near_water(pos: Vector3, radius: float) -> bool:
 	for ring in [0.5, 1.0]:
 		for k in 8:
 			var a := TAU * k / 8.0
-			var x := pos.x + cos(a) * radius * ring
-			var z := pos.z + sin(a) * radius * ring
+			var x := pos.x + cos(a) * radius * float(ring)
+			var z := pos.z + sin(a) * radius * float(ring)
 			if terrain.is_water(x, z) or terrain.water_depth_at(x, z) > 0.03:
 				return true
 	return false
@@ -1050,7 +1055,7 @@ func play_sound(kind: String, pos: Vector3, loudness: float) -> void:
 		return
 	if not sounds.ready and not sounds.poll():
 		return
-	var stream := sounds.get_sound(kind)
+	var stream: AudioStream = sounds.get_sound(kind)
 	if stream == null:
 		return
 	var player := _players[_player_next]

@@ -490,7 +490,7 @@ static func bridge(length: float, width: float) -> ArrayMesh:
 				rail.append(Vector3(x, 0.55 + 0.25 * (1.0 - pow(2.0 * x / length, 2.0)), sz))
 			m.add_tube(Transform3D.IDENTITY, rail, MeshKit.radii_taper(rail.size(), 0.035, 0.035), 5, Palette.WOOD, Palette.WOOD_LIGHT, true, true)
 			for k in [0, 3, 6]:
-				var x := -length * 0.5 + length * k / 6.0
+				var x := -length * 0.5 + length * float(k) / 6.0
 				var arch := 0.25 * (1.0 - pow(2.0 * x / length, 2.0))
 				m.add_box(_x(Vector3(x, arch + 0.25, sz)), Vector3(0.07, 0.62, 0.07), 0.5, Palette.WOOD_DARK, Palette.WOOD)
 		return m.commit())

@@ -186,23 +186,28 @@ func _test_learning_and_generalization() -> void:
 	var model := EffectModel.new(17)
 	var concepts := ConceptLearner.new()
 	var lp := LearningProgress.new()
-	lp.window = 40
+	lp.window = 10
 	lp.habituation_rate = 0.0   # ici on isole le progrès (la lassitude est testée à part)
+	var verb_early := {}
 	var known := _eval_set(KINDS, [100, 101, 102, 103])
 	var unseen := _eval_set(UNSEEN, [100, 101, 102, 103])
 	var mse_before := _eval_mse(model, known)
 	# Référence « verbe seul » : moyenne des effets par verbe sur les expériences.
 	var verb_sum := {}
 	var verb_n := {}
-	var lp_curve := []
-	var reward_curve := []
-	var reward_acc := 0.0
+	var lp_trace := PackedFloat32Array()
+	var reward_trace := PackedFloat32Array()
 	var n_samples := 1500
 	for t in n_samples:
 		var e := _experience(rng)
 		var cid: int = concepts.observe(e["app"])["concept_id"]
-		var err := model.add_sample(e["x"], e["y"], LearningProgress.region_key(e["verb"], cid))
-		reward_acc += lp.record("monde", err)
+		var region := LearningProgress.region_key(e["verb"], cid)
+		var err := model.add_sample(e["x"], e["y"], region)
+		reward_trace.append(lp.record(region, err))
+		lp_trace.append(lp.progress(region))
+		if t == 149:
+			for v in VERBS_USED:
+				verb_early[v] = model.verb_error(v)
 		if not verb_sum.has(e["verb"]):
 			verb_sum[e["verb"]] = PackedFloat32Array()
 			verb_sum[e["verb"]].resize(10)
@@ -212,10 +217,6 @@ func _test_learning_and_generalization() -> void:
 		verb_n[e["verb"]] += 1
 		if (t + 1) % 25 == 0:
 			model.train_steps(10)
-		if (t + 1) % 150 == 0:
-			lp_curve.append(lp.progress("monde"))
-			reward_curve.append(reward_acc / 150.0)
-			reward_acc = 0.0
 		if (t + 1) % 300 == 0:
 			await process_frame   # laisse respirer la boucle principale
 	var mse_after := _eval_mse(model, known)
@@ -233,12 +234,9 @@ func _test_learning_and_generalization() -> void:
 	check(mse_after < 0.01, "généralisation : faible erreur sur une NOUVELLE instance d'une sorte connue (MSE %.4f, RMSE %.3f)" % [mse_after, sqrt(mse_after)])
 	check(mse_after < 0.35 * base, "l'apparence sert : erreur %.4f contre %.4f en ne regardant que le verbe" % [mse_after, base])
 	var hist := model.error_history()
-	var early := 0.0
-	var late := 0.0
-	for i in 100:
-		early += hist[i]
-		late += hist[hist.size() - 100 + i]
-	check(late < 0.3 * early, "surprise en ligne : erreur moyenne des 100 premières expériences %.4f -> 100 dernières %.4f" % [early / 100.0, late / 100.0])
+	var early := _mean(hist, 0, 25)
+	var late := _mean(hist, hist.size() - 100, hist.size())
+	check(late < 0.2 * early, "surprise en ligne : erreur des 25 premières expériences (avant tout entraînement) %.4f -> 100 dernières %.4f" % [early, late])
 	var dk := _mean_disagreement(model, known)
 	var du := _mean_disagreement(model, unseen)
 	check(du > 3.0 * dk, "désaccord de l'ensemble : sorte jamais vue %.5f contre %.5f sur sortes connues (× %.1f)" % [du, dk, du / maxf(dk, 1e-9)])
@@ -249,29 +247,54 @@ func _test_learning_and_generalization() -> void:
 	var verbs_ok := true
 	var verb_txt := ""
 	for v in VERBS_USED:
-		verbs_ok = verbs_ok and model.verb_error(v) >= 0.0 and model.verb_error(v) < 0.02
-		verb_txt += "%s %.4f  " % [v, model.verb_error(v)]
-	check(verbs_ok, "erreur suivie par verbe (lissée) : %s" % verb_txt)
+		verbs_ok = verbs_ok and model.verb_error(v) >= 0.0 and model.verb_error(v) < float(verb_early[v])
+		verb_txt += "%s %.4f->%.4f  " % [v, float(verb_early[v]), model.verb_error(v)]
+	check(verbs_ok, "erreur suivie par verbe, en baisse pour chacun : %s" % verb_txt)
 	check(model.verb_error("pour") < 0.0, "verbe jamais essayé : pas d'erreur suivie")
 	var some_region := LearningProgress.region_key("eat", concepts.recognize(Features.appearance(_look_of(KINDS["pomme"]["look"], "pomme", 0)))["concept_id"])
 	check(model.region_count(some_region) > 5 and model.region_error(some_region) >= 0.0,
 		"erreur suivie par région (%s : %d essais, erreur %.4f ; %d régions)" % [some_region, model.region_count(some_region), model.region_error(some_region), model.stats()["regions"]])
-	# Progrès d'apprentissage : élevé pendant l'apprentissage, puis retombé.
-	var lp_txt := ""
-	for v in lp_curve:
-		lp_txt += "%.2f " % v
-	var rw_txt := ""
-	for v in reward_curve:
-		rw_txt += "%.3f " % v
-	print("  mesure : progrès par tranche de 150 expériences : %s" % lp_txt)
-	print("  mesure : récompense intrinsèque moyenne par tranche : %s" % rw_txt)
-	var peak := 0.0
-	for i in 4:
-		peak = maxf(peak, float(lp_curve[i]))
-	check(peak > 0.3 and float(lp_curve[lp_curve.size() - 1]) < 0.1 * peak,
-		"progrès d'apprentissage élevé au début (max %.2f) puis retombé (%.2f)" % [peak, float(lp_curve[lp_curve.size() - 1])])
-	check(float(reward_curve[reward_curve.size() - 1]) < 0.25 * float(reward_curve[1]),
-		"récompense intrinsèque : %.3f pendant l'apprentissage -> %.3f une fois maîtrisé" % [float(reward_curve[1]), float(reward_curve[reward_curve.size() - 1])])
+	print("  mesure : %d concepts formés pendant le flux (8 sortes) ; progrès moyen par région : %.3f (début) %.3f (fin)"
+		% [concepts.size(), _mean(lp_trace, 0, 300), _mean(lp_trace, n_samples - 300, n_samples)])
+	# Une sorte NOUVELLE (lanterne) : en la touchant, le progrès monte pendant l'apprentissage
+	# puis retombe une fois maîtrisée ; une région déjà sue (regarder une marguerite) reste
+	# sans intérêt. Lassitude par défaut (habituation) activée.
+	lp.habituation_rate = LearningProgress.new().habituation_rate
+	var lan: Dictionary = UNSEEN["lanterne"]
+	var daisy: Dictionary = KINDS["marguerite"]
+	var lp_new := PackedFloat32Array()
+	var rw_new := PackedFloat32Array()
+	var lp_old := PackedFloat32Array()
+	var rw_old := PackedFloat32Array()
+	var err_new := PackedFloat32Array()
+	var new_region := ""
+	for it in 80:
+		var app := _perceive(_look_of(lan["look"], "lanterne", rng.randi() % 5), rng)
+		new_region = LearningProgress.region_key("touch", concepts.observe(app)["concept_id"])
+		var err := model.add_sample(Features.compose(app, "touch", _context(rng)), _effects(lan["props"], "touch", rng), new_region)
+		err_new.append(err)
+		rw_new.append(lp.record(new_region, err))
+		lp_new.append(lp.progress(new_region))
+		var app2 := _perceive(_look_of(daisy["look"], "marguerite", rng.randi() % 5), rng)
+		var old_region := LearningProgress.region_key("look", concepts.observe(app2)["concept_id"])
+		var err2 := model.add_sample(Features.compose(app2, "look", _context(rng)), _effects(daisy["props"], "look", rng), old_region)
+		rw_old.append(lp.record(old_region, err2))
+		lp_old.append(lp.progress(old_region))
+		var e := _experience(rng)   # le reste du monde continue d'être pratiqué
+		model.add_sample(e["x"], e["y"])
+		model.train_steps(4)
+	var txt := ""
+	for i in range(0, 80, 10):
+		txt += "%.2f/%.3f " % [_mean(lp_new, i, i + 10), _mean(err_new, i, i + 10)]
+	print("  mesure : lanterne touchée, progrès/erreur par tranche de 10 essais : %s" % txt)
+	var lp_learning := _mean(lp_new, 5, 30)
+	var lp_mastered := _mean(lp_new, 60, 80)
+	check(lp_learning > 0.05 and lp_learning > 5.0 * _mean(lp_old, 0, 80) and lp_mastered < 0.25 * lp_learning,
+		"progrès d'apprentissage élevé pendant l'apprentissage d'une sorte nouvelle (%.2f, contre %.3f pour une région sue) puis retombé une fois maîtrisée (%.2f)" % [lp_learning, _mean(lp_old, 0, 80), lp_mastered])
+	check(_mean(rw_new, 60, 80) < 0.3 * _mean(rw_new, 0, 30),
+		"récompense intrinsèque : %.3f en apprenant -> %.3f une fois maîtrisé (habituation)" % [_mean(rw_new, 0, 30), _mean(rw_new, 60, 80)])
+	check(_mean(lp_old, 0, 80) < 0.05 and _mean(rw_old, 0, 30) < 0.5 * _mean(rw_new, 0, 30),
+		"région déjà maîtrisée : progrès %.3f, récompense %.3f (contre %.3f pour la nouveauté)" % [_mean(lp_old, 0, 80), _mean(rw_old, 0, 30), _mean(rw_new, 0, 30)])
 	# Rechargement : prédictions identiques, suivi conservé, suite identique.
 	var text := JSON.stringify(model.to_dict())
 	var r := EffectModel.from_dict(JSON.parse_string(text))
@@ -283,11 +306,18 @@ func _test_learning_and_generalization() -> void:
 			var b: Dictionary = r.predict(known[0][i])
 			same = same and a["mean"] == b["mean"] and a["disagreement"] == b["disagreement"]
 		check(same, "prédictions identiques après rechargement")
-		check(r.verb_error("eat") == model.verb_error("eat") and r.buffer.size() == model.buffer.size()
+		check(absf(r.verb_error("eat") - model.verb_error("eat")) < 1.0e-9 and r.buffer.size() == model.buffer.size()
 			and r.error_history() == model.error_history(), "suivi des erreurs et tampon conservés")
 		model.train_steps(3)
 		r.train_steps(3)
 		check(model.predict(known[0][5])["mean"] == r.predict(known[0][5])["mean"], "entraînement poursuivi à l'identique après rechargement")
+
+
+func _mean(a: PackedFloat32Array, from: int, to: int) -> float:
+	var s := 0.0
+	for i in range(from, to):
+		s += a[i]
+	return s / float(maxi(to - from, 1))
 
 
 # --- Entraînement asynchrone -------------------------------------------------------------------

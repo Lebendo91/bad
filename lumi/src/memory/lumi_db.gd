@@ -54,7 +54,6 @@ var _tx_depth := 0
 var _tx_failed: Array[bool] = []
 
 static var _safe_re: RegEx
-static var _warned_once := {}
 
 
 # ---------------------------------------------------------------------------
@@ -237,7 +236,7 @@ func transaction(fn: Callable) -> bool:
 		while _tx_depth >= level:
 			rollback()
 		return false
-	var failed := _tx_failed[_tx_depth - 1] or (result is bool and result == false)
+	var failed: bool = _tx_failed[_tx_depth - 1] or (result is bool and result == false)
 	if failed:
 		rollback()
 		return false

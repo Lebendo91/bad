@@ -6,7 +6,8 @@ extends RefCounted
 ## Pour chaque région on garde les 2·window dernières erreurs de prédiction (mesurées avant
 ## apprentissage). Le progrès est la baisse de l'erreur moyenne entre la fenêtre ancienne et
 ## la fenêtre récente, diminuée d'une marge statistique (noise_z écarts-types de la
-## différence) et rapportée à l'erreur ancienne : PA ∈ [0, 1].
+## différence) et rapportée à (erreur ancienne + error_floor) : PA ∈ [0, 1]. Pour les petites
+## erreurs le progrès est donc quasi absolu (pas de récompense pour polir ce qui est su).
 ##
 ## Récompense intrinsèque d'une expérience :
 ##   r = clamp(progress_weight·PA + novelty_weight / sqrt(1 + n), 0, max_reward) · (1 − lassitude)
@@ -24,7 +25,8 @@ var window := 10
 var progress_weight := 1.0
 var novelty_weight := 0.35
 var max_reward := 1.0
-var error_floor := 0.005        ## erreur jugée négligeable (évite de diviser par ~0)
+var error_floor := 0.02         ## erreur de référence (MSE, RMSE ≈ 0,14 par effet) : affiner
+                                ## une erreur déjà petite (0,003 -> 0,001) ne compte presque pas
 var noise_z := 1.0              ## marge : baisse comptée au-delà de z écarts-types
 var habituation_rate := 0.03    ## part de la distance à 1 gagnée par la lassitude à chaque visite
 var recovery_time := 200.0      ## la lassitude est divisée par e après ce nombre d'expériences ailleurs
