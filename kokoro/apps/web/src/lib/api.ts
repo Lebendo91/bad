@@ -71,7 +71,7 @@ export const api = {
   chatHistory: () => request<{ messages: MessageView[] }>('GET', '/api/chat/history'),
   gift: (itemId: string) => request<ActionResult>('POST', '/api/character/gift', { itemId }),
   pat: () => request<ActionResult>('POST', '/api/character/interact', { kind: 'pat' }),
-  suggest: (activity: ActivityKind) => request<ActionResult>('POST', '/api/character/interact', { kind: 'suggest', activity }),
+  suggest: (activity: ActivityKind, objectId?: string) => request<ActionResult>('POST', '/api/character/interact', { kind: 'suggest', activity, objectId }),
 
   world: () => request<{ world: WorldView }>('GET', '/api/world'),
   inventory: () => request<{ inventory: InventoryItemView[]; stars: number }>('GET', '/api/inventory'),
@@ -81,5 +81,5 @@ export const api = {
   move: (objectId: string, roomId: RoomId, slotId: string | null) => request<ActionResult>('POST', '/api/world/move', { objectId, roomId, slotId }),
   pickUp: (objectId: string) => request<ActionResult>('POST', '/api/world/pickup', { objectId }),
   decorate: (roomId: RoomId, patch: { wallpaper?: string; floor?: string }) =>
-    request<{ world: WorldView }>('PATCH', `/api/world/rooms/${encodeURIComponent(roomId)}`, patch),
+    request<ActionResult>('PATCH', `/api/world/rooms/${encodeURIComponent(roomId)}`, patch),
 };

@@ -12,12 +12,23 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'bg-peach-100 text-rose-500 hover:bg-peach-200 disabled:opacity-50',
 };
 
-export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+/** `compact` : plus serré sur petit écran (barre d'actions sur téléphone), normal au-delà. */
+const SIZES = {
+  md: 'gap-2 px-5 py-2.5',
+  compact: 'gap-1.5 px-3 py-2 text-[0.95rem] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-base',
+} as const;
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: keyof typeof SIZES }) {
   return (
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-bold transition active:scale-95 disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-full font-bold transition active:scale-95 disabled:cursor-not-allowed ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
     />
   );
 }

@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { ApiError, api } from './api.ts';
 
 export type Phase = 'loading' | 'auth' | 'adopt' | 'egg' | 'alive' | 'offline';
-export type Panel = null | 'profile' | 'memories' | 'settings' | 'inventory' | 'shop' | 'decor' | 'notifications';
+export type Panel = null | 'profile' | 'memories' | 'settings' | 'inventory' | 'shop' | 'notifications';
 
 /** Bulle affichée au-dessus du personnage. `key` change à chaque nouvelle bulle (relance l'animation). */
 export interface SpeechBubble extends BubbleView {

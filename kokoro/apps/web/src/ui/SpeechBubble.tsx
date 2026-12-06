@@ -3,12 +3,14 @@ import { useEffect } from 'react';
 import { useApp } from '../lib/store.ts';
 
 /**
- * Bulle de manga au-dessus du personnage. `anchor` est la position de sa tête dans la scène
- * (coordonnées normalisées 0..1) ; la bulle reste toujours entièrement visible.
+ * Bulle de manga. Elle se place au-dessus de son conteneur, un point d'ancrage de taille nulle que
+ * la scène garde sur la tête du personnage. `elsewhere` nomme la pièce où il se trouve quand on en
+ * regarde une autre : la bulle dit alors d'où vient la voix.
  */
-export function SpeechBubble({ anchor = { x: 0.5, y: 0.32 } }: { anchor?: { x: number; y: number } }) {
+export function SpeechBubble({ elsewhere }: { elsewhere?: string | null }) {
   const bubble = useApp((s) => s.bubble);
   const say = useApp((s) => s.say);
+  const name = useApp((s) => s.character?.name);
 
   useEffect(() => {
     if (!bubble || bubble.streaming) return;
@@ -29,11 +31,16 @@ export function SpeechBubble({ anchor = { x: 0.5, y: 0.32 } }: { anchor?: { x: n
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: -6 }}
           transition={{ type: 'spring', damping: 18, stiffness: 320 }}
-          style={{ left: `clamp(8.5rem, ${anchor.x * 100}%, calc(100% - 8.5rem))`, bottom: `${(1 - anchor.y) * 100}%`, originY: 1, x: '-50%' }}
-          className="absolute z-10 w-max max-w-[16rem] cursor-pointer rounded-[1.6rem] border-2 border-ink/10 bg-white px-4 py-2.5 text-left text-[0.95rem] leading-snug font-bold text-ink shadow-float"
+          style={{ originY: 1, x: '-50%' }}
+          className="absolute bottom-3 left-0 w-max max-w-[16rem] cursor-pointer rounded-[1.6rem] border-2 border-ink/10 bg-white px-4 py-2.5 text-left text-[0.95rem] leading-snug font-bold text-ink shadow-float"
           aria-live="polite"
           title="Toucher pour fermer"
         >
+          {elsewhere && (
+            <span className="mb-0.5 block text-xs font-bold text-ink-soft">
+              {name} · depuis {elsewhere}
+            </span>
+          )}
           {bubble.text}
           {bubble.source === 'script' && (
             <span className="ml-1.5 align-middle text-[0.7rem] font-bold text-lavender-500" title="Réplique écrite à l'avance, pas générée par l'IA">

@@ -1,20 +1,21 @@
 import type { ActivityKind } from '@kokoro/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, api } from '../lib/api.ts';
+import { api } from '../lib/api.ts';
 import { useChat } from '../lib/chatStore.ts';
 import { useApp } from '../lib/store.ts';
+import { useAction } from '../lib/useAction.ts';
+import { useWorldUi } from '../lib/worldUi.ts';
 import { SUGGESTIONS } from '../ui/items.ts';
 import { Button, ErrorText } from '../ui/kit.tsx';
 
-/** Les gestes envers le personnage : parler, offrir, caresser, proposer une activité, acheter. */
+/** Les gestes envers le personnage : parler, offrir, caresser, proposer une activité, acheter, décorer. */
 export function ActionBar() {
   const openPanel = useApp((s) => s.openPanel);
-  const applyAction = useApp((s) => s.applyAction);
+  const setDecorMode = useWorldUi((s) => s.setDecorMode);
   const chatOpen = useChat((s) => s.open);
   const setChatOpen = useChat((s) => s.setOpen);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run: act } = useAction();
   const [suggesting, setSuggesting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -31,45 +32,37 @@ export function ActionBar() {
     };
   }, [suggesting]);
 
-  const act = async (run: () => ReturnType<typeof api.pat>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      applyAction(await run());
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Une erreur est survenue.');
-    } finally {
-      setBusy(false);
-    }
-  };
   const suggest = (kind: ActivityKind) => {
     setSuggesting(false);
     void act(() => api.suggest(kind));
   };
 
   return (
-    <div className={`z-10 flex-col items-center gap-2 px-3 pb-3 ${chatOpen ? 'hidden md:flex' : 'flex'}`}>
+    <div className={`flex-col items-center gap-2 ${chatOpen ? 'hidden md:flex' : 'flex'}`}>
       {error && (
-        <div className="w-full max-w-md">
+        <div className="pointer-events-auto w-full max-w-md">
           <ErrorText>{error}</ErrorText>
         </div>
       )}
-      <div ref={menuRef} className="relative">
-        <nav className="flex flex-wrap justify-center gap-2" aria-label="Interactions">
-          <Button variant={chatOpen ? 'primary' : 'soft'} onClick={() => setChatOpen(!chatOpen)} aria-pressed={chatOpen}>
+      <div ref={menuRef} className="pointer-events-auto relative">
+        <nav className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2" aria-label="Interactions">
+          <Button size="compact" variant={chatOpen ? 'primary' : 'soft'} onClick={() => setChatOpen(!chatOpen)} aria-pressed={chatOpen}>
             <span aria-hidden>💬</span> Parler
           </Button>
-          <Button variant="soft" onClick={() => openPanel('inventory')}>
+          <Button size="compact" variant="soft" onClick={() => openPanel('inventory')}>
             <span aria-hidden>🎁</span> Offrir
           </Button>
-          <Button variant="soft" disabled={busy} onClick={() => void act(() => api.pat())}>
+          <Button size="compact" variant="soft" disabled={busy} onClick={() => void act(() => api.pat())}>
             <span aria-hidden>🤲</span> Câlin
           </Button>
-          <Button variant="soft" disabled={busy} onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} aria-haspopup="menu">
+          <Button size="compact" variant="soft" disabled={busy} onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} aria-haspopup="menu">
             <span aria-hidden>✨</span> Proposer
           </Button>
-          <Button variant="soft" onClick={() => openPanel('shop')}>
+          <Button size="compact" variant="soft" onClick={() => openPanel('shop')}>
             <span aria-hidden>🛍️</span> Boutique
+          </Button>
+          <Button size="compact" variant="soft" onClick={() => setDecorMode(true)}>
+            <span aria-hidden>🎨</span> Décorer
           </Button>
         </nav>
         <AnimatePresence>

@@ -27,7 +27,7 @@ export function WelcomeBack() {
           initial={{ opacity: 0, y: -16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -12, scale: 0.96 }}
-          className="absolute inset-x-3 top-2 z-20 mx-auto max-w-md rounded-[var(--radius-bubble)] bg-white/95 p-5 shadow-float backdrop-blur"
+          className="pointer-events-auto absolute inset-x-3 top-2 z-20 mx-auto max-w-md rounded-[var(--radius-bubble)] bg-white/95 p-5 shadow-float backdrop-blur"
         >
           {welcome.absence && (
             <>
