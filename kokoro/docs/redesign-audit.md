@@ -9,18 +9,18 @@ immersive). Il fixe ce qui est conservé, ce qui change, et pourquoi.
 Les vérifications portent sur 85 tests serveur et 10 tests web, exécutés sur une vraie base
 PostgreSQL avec pgvector, et sur des parcours manuels dans Chromium.
 
-| Domaine | État |
-|---|---|
-| Comptes, sessions (Argon2id, cookies HttpOnly) | opérationnel |
-| Adoption, œuf, éclosion, apparence et identité générées | opérationnel |
-| Simulation paresseuse et déterministe, rattrapage hors ligne, présence | opérationnel |
-| Besoins, émotions, personnalité évolutive, passions, habitudes | opérationnel |
-| Décisions autonomes (DecisionEngine local, sans appel réseau) | opérationnel |
-| 4 pièces, objets, emplacements, inventaire, boutique, cadeaux, décoration | opérationnel |
-| Conversation en streaming, extraction de souvenirs, résumés (Groq) | testé contre un serveur Groq simulé, jamais contre le vrai service |
-| Mémoire épisodique, sémantique et personnelle, embeddings locaux, consolidation | opérationnel |
-| Moments spontanés, notifications in-app, accueil au retour, récompense du jour | opérationnel |
-| Scène Pixi : 4 pièces vectorielles, personnage chibi, 18 animations, calque accessible | opérationnel (rendu SwiftShader ; 60 fps non mesurés) |
+| Domaine                                                                                | État                                                               |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Comptes, sessions (Argon2id, cookies HttpOnly)                                         | opérationnel                                                       |
+| Adoption, œuf, éclosion, apparence et identité générées                                | opérationnel                                                       |
+| Simulation paresseuse et déterministe, rattrapage hors ligne, présence                 | opérationnel                                                       |
+| Besoins, émotions, personnalité évolutive, passions, habitudes                         | opérationnel                                                       |
+| Décisions autonomes (DecisionEngine local, sans appel réseau)                          | opérationnel                                                       |
+| 4 pièces, objets, emplacements, inventaire, boutique, cadeaux, décoration              | opérationnel                                                       |
+| Conversation en streaming, extraction de souvenirs, résumés (Groq)                     | testé contre un serveur Groq simulé, jamais contre le vrai service |
+| Mémoire épisodique, sémantique et personnelle, embeddings locaux, consolidation        | opérationnel                                                       |
+| Moments spontanés, notifications in-app, accueil au retour, récompense du jour         | opérationnel                                                       |
+| Scène Pixi : 4 pièces vectorielles, personnage chibi, 18 animations, calque accessible | opérationnel (rendu SwiftShader ; 60 fps non mesurés)              |
 
 ## 2. Ce qui est incomplet
 
@@ -93,3 +93,44 @@ Il y a 19 tables. La refonte n'en supprime aucune et ne vide aucune donnée.
 Le moteur de simulation, les moteurs IA (Groq, mémoire, émotions, personnalité, décisions),
 le schéma de base, l'API et les écrans fonctionnels (chat, cadeaux, boutique, souvenirs,
 réglages, notifications) sont adaptés, pas réécrits.
+
+## 6. Bilan après la refonte (6 décembre 2026)
+
+### Vérifié
+
+- Tests automatisés : 110 tests serveur sur une vraie base PostgreSQL avec pgvector,
+  10 tests du paquet partagé, 10 tests web. Types et lint propres.
+- Tests de bout en bout Playwright, 8 sur 8, sur ordinateur (1280 × 720) et sur mobile émulé
+  (Pixel 7). Ils couvrent :
+  - l'écran principal discret, avec les jauges dans le profil ;
+  - le journal, la galerie et la personnalisation ;
+  - le changement de pièce par les portes et les flèches ;
+  - les fonctions existantes sans IA : conversation, câlin, cadeau, proposition d'activité,
+    boutique.
+- Intentions de l'IA, de bout en bout contre le faux serveur Groq :
+  - une action possible est lancée et enregistrée ;
+  - une action impossible n'est pas lancée, et la réponse le dit ;
+  - une balise inconnue est ignorée.
+- Ajout de l'atelier à un monde existant : une seule fois, même avec deux chargements
+  simultanés, sans toucher aux autres pièces ni aux objets.
+- Une semaine de vie simulée : l'atelier est réellement utilisé (31 à 44 dessins, 38 à 48
+  observations selon le personnage).
+- Dans l'application réelle (Chromium) :
+  - la toile du chevalet se remplit pendant le dessin, à côté du personnage, avec le bras levé ;
+  - un changement d'apparence s'applique tout de suite.
+
+### Non vérifié
+
+- La conversation et les intentions avec le **vrai** modèle Groq : aucune clé n'est disponible
+  dans cet environnement. Le respect du format `<act:…>` par le modèle réel reste à observer.
+- La fluidité (60 images par seconde) et le coût du filtre « dessiné à la main » sur un vrai
+  téléphone ou un GPU réel. Les essais ont tourné dans Chromium avec un rendu logiciel.
+- Les appareils tactiles réels : seule l'émulation mobile de Playwright a été utilisée.
+- La migration sur une base de production existante. Elle a été jouée sur les bases de
+  développement et de test.
+
+### Limites connues
+
+- Le pinceau est petit et peu visible pendant le geste de peinture.
+- Le journal est recalculé à chaque lecture, sans cache. Les pages sont limitées à
+  100 entrées.
