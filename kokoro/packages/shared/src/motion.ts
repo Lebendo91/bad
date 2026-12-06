@@ -86,10 +86,11 @@ function buildSegments(fromRoom: RoomId, fromX: number, toRoom: RoomId, toX: num
   const step = ROOMS[toRoom].order > ROOMS[fromRoom].order ? 1 : -1;
   const exitX = step > 0 ? DOOR_X.right : DOOR_X.left;
   const entryX = step > 0 ? DOOR_X.left : DOOR_X.right;
-  const ordered = Object.values(ROOMS).sort((r1, r2) => r1.order - r2.order);
+  // `order` n'est pas un indice de tableau (l'atelier est à -1) : on cherche la pièce par son rang.
+  const byOrder = new Map(Object.values(ROOMS).map((r) => [r.order, r]));
   const segments: Segment[] = [{ roomId: fromRoom, fromX, toX: exitX }];
   for (let o = ROOMS[fromRoom].order + step; o !== ROOMS[toRoom].order; o += step) {
-    const room = ordered[o];
+    const room = byOrder.get(o);
     if (room) segments.push({ roomId: room.id, fromX: entryX, toX: exitX });
   }
   segments.push({ roomId: toRoom, fromX: entryX, toX });

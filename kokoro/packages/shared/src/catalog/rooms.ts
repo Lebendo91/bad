@@ -27,6 +27,27 @@ export interface RoomDef {
 }
 
 export const ROOMS: Record<RoomId, RoomDef> = {
+  /** L'atelier : la pièce principale, à gauche de la chambre sur la « ligne » de la maison. */
+  atelier: {
+    id: 'atelier',
+    name: 'Atelier',
+    order: -1,
+    defaultWallpaper: 'watercolor_wash',
+    defaultFloor: 'painted_boards',
+    outdoor: false,
+    idleSpots: [0.4, 0.52, 0.68],
+    slots: [
+      { id: 'a-table', x: 0.2, mount: 'floor', size: 'large', fixedItemId: 'art_table' },
+      { id: 'a-chair', x: 0.34, mount: 'floor', size: 'small', fixedItemId: 'art_chair' },
+      { id: 'a-floor1', x: 0.45, mount: 'floor', size: 'small' },
+      { id: 'a-easel', x: 0.6, mount: 'floor', size: 'large', fixedItemId: 'easel' },
+      { id: 'a-floor2', x: 0.76, mount: 'floor', size: 'small' },
+      { id: 'a-shelf', x: 0.89, mount: 'floor', size: 'medium' },
+      { id: 'a-line', x: 0.22, mount: 'wall', size: 'medium', fixedItemId: 'artwork_line' },
+      { id: 'a-wall1', x: 0.5, mount: 'wall', size: 'small' },
+      { id: 'a-wall2', x: 0.8, mount: 'wall', size: 'small' },
+    ],
+  },
   bedroom: {
     id: 'bedroom',
     name: 'Chambre',
@@ -97,7 +118,11 @@ export const ROOMS: Record<RoomId, RoomDef> = {
 
 export const ROOM_LIST: RoomDef[] = Object.values(ROOMS).sort((a, b) => a.order - b.order);
 
-export const WALLPAPERS: Record<string, { name: string; base: string; accent: string; pattern: 'dots' | 'stripes' | 'tiles' | 'plain' | 'hearts' | 'sky' }> = {
+export const WALLPAPERS: Record<
+  string,
+  { name: string; base: string; accent: string; pattern: 'dots' | 'stripes' | 'tiles' | 'plain' | 'hearts' | 'sky' | 'wash' }
+> = {
+  watercolor_wash: { name: 'Lavis aquarelle', base: '#F7EFE3', accent: '#EBDDF2', pattern: 'wash' },
   lavender_dots: { name: 'Pois lavande', base: '#E9E1F7', accent: '#D8CCF0', pattern: 'dots' },
   cream_stripes: { name: 'Rayures crème', base: '#FBF3E4', accent: '#F4E6CC', pattern: 'stripes' },
   sky_tiles: { name: 'Carreaux ciel', base: '#E3F1FA', accent: '#CFE6F5', pattern: 'tiles' },
@@ -108,6 +133,7 @@ export const WALLPAPERS: Record<string, { name: string; base: string; accent: st
 };
 
 export const FLOORS: Record<string, { name: string; base: string; accent: string }> = {
+  painted_boards: { name: 'Planches tachées de peinture', base: '#EAD7BE', accent: '#DCC4A6' },
   wood_light: { name: 'Bois clair', base: '#EBD9C2', accent: '#DFC8AC' },
   wood_warm: { name: 'Bois miel', base: '#E8CBA8', accent: '#DBB993' },
   checker_cream: { name: 'Damier crème', base: '#F7EEDF', accent: '#EADCC6' },
@@ -118,6 +144,10 @@ export const FLOORS: Record<string, { name: string; base: string; accent: string
 
 /** Thèmes disponibles par pièce (le jardin garde son ciel). */
 export const ROOM_THEME_OPTIONS: Record<RoomId, { wallpapers: string[]; floors: string[] }> = {
+  atelier: {
+    wallpapers: ['watercolor_wash', 'cream_stripes', 'peach_plain', 'lavender_dots', 'mint_stripes'],
+    floors: ['painted_boards', 'wood_light', 'wood_warm', 'checker_cream'],
+  },
   bedroom: {
     wallpapers: ['lavender_dots', 'rose_hearts', 'peach_plain', 'mint_stripes', 'cream_stripes'],
     floors: ['wood_light', 'lavender_carpet', 'rose_carpet', 'wood_warm'],

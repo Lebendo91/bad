@@ -35,3 +35,24 @@ describe('trajets dans la maison', () => {
     expect(end).toMatchObject({ roomId: 'kitchen', x: 0.5, moving: false });
   });
 });
+
+describe("trajets depuis l'atelier", () => {
+  it("traverse la chambre et le salon pour aller de l'atelier à la cuisine", () => {
+    const plan = planTravel('atelier', 0.5, 'kitchen', 0.5, 'walk');
+    const activity = {
+      roomId: 'kitchen' as const,
+      x: 0.5,
+      travel: {
+        fromRoom: 'atelier' as const,
+        fromX: 0.5,
+        departAt: new Date(0).toISOString(),
+        arriveAt: new Date(plan.durationMs).toISOString(),
+        mode: 'walk' as const,
+      },
+    };
+    const rooms = new Set<string>();
+    for (let t = 0; t <= plan.durationMs; t += plan.durationMs / 50) rooms.add(positionAt(activity, t).roomId);
+    expect([...rooms]).toEqual(['atelier', 'bedroom', 'living', 'kitchen']);
+    expect(travelDistance('atelier', 0.5, 'kitchen', 0.5)).toBeCloseTo(0.54 + 2 * 1.08 + 0.54);
+  });
+});

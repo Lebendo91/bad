@@ -1,3 +1,5 @@
+import type { ArtworkSubject } from './artwork.ts';
+
 // Contrats partagés entre le serveur (simulation, IA) et le client (rendu, UI).
 // Toutes les valeurs psychologiques sont normalisées : besoins 0..100, émotions et traits 0..1.
 
@@ -18,7 +20,8 @@ export const INTEREST_TAGS = ['reading', 'drawing', 'nature', 'music', 'cooking'
 export type InterestTag = (typeof INTEREST_TAGS)[number];
 export type Interests = Record<InterestTag, number>;
 
-export const ROOM_IDS = ['bedroom', 'living', 'kitchen', 'garden'] as const;
+/** L'atelier est la pièce principale (la première qu'on découvre) ; les autres pièces suivent. */
+export const ROOM_IDS = ['atelier', 'bedroom', 'living', 'kitchen', 'garden'] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
 
 export const DAY_PHASES = ['morning', 'afternoon', 'evening', 'night'] as const;
@@ -44,6 +47,8 @@ export const ANIMATION_KEYS = [
   'play',
   'sit',
   'water',
+  /** Regarder un objet de près (se pencher, main au menton). */
+  'observe',
 ] as const;
 export type AnimationKey = (typeof ANIMATION_KEYS)[number];
 
@@ -83,11 +88,17 @@ export const ACTIVITY_KINDS = [
   'explore',
   'daydream',
   'greet_user',
+  'observe',
 ] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 export type HairStyle = 'bob' | 'twintails' | 'fluffy' | 'spiky';
-export type Accessory = 'none' | 'ribbon' | 'beret' | 'flower' | 'cat_ears' | 'star_clip';
+export type Accessory = 'none' | 'ribbon' | 'beret' | 'flower' | 'cat_ears' | 'star_clip' | 'witch_hat';
+/** Coupe de la tenue (la couleur reste `outfitColor`). Absente des personnages plus anciens : `dress`. */
+export type OutfitStyle = 'dress' | 'witch' | 'smock';
+export const OUTFIT_STYLES: OutfitStyle[] = ['dress', 'witch', 'smock'];
+export const HAIR_STYLES: HairStyle[] = ['bob', 'twintails', 'fluffy', 'spiky'];
+export const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip', 'witch_hat'];
 
 export interface Appearance {
   hairStyle: HairStyle;
@@ -97,6 +108,7 @@ export interface Appearance {
   outfitColor: string;
   accentColor: string;
   accessory: Accessory;
+  outfitStyle?: OutfitStyle;
 }
 
 export interface Identity {
@@ -132,6 +144,8 @@ export interface ActivityView {
   startedAt: string;
   endsAt: string;
   travel: TravelView | null;
+  /** Dessin en cours (activité « draw ») : la toile se remplit de startedAt à endsAt. */
+  creation: CreationInProgress | null;
 }
 
 export interface MoodView {
@@ -225,6 +239,8 @@ export interface RoomView {
 
 export interface WorldView {
   rooms: RoomView[];
+  /** Dernières créations, épinglées sur la corde à dessins de l'atelier (la plus récente en premier). */
+  artworks: ArtworkView[];
 }
 
 export interface InventoryItemView {
@@ -259,6 +275,8 @@ export interface MessageView {
   initiative: boolean;
   /** 'ai' = réponse générée, 'script' = réaction écrite à l'avance (IA absente ou indisponible). */
   source: 'ai' | 'script' | 'user';
+  /** Création montrée avec ce message (« Regarde ce que j'ai fait ! »). */
+  artwork: ArtworkView | null;
 }
 
 /** Résultat d'un échange de conversation (fin du flux SSE). */
@@ -307,6 +325,36 @@ export interface BubbleView {
   reaction: AnimationKey | null;
   /** 'ai' = généré par le modèle, 'script' = réplique écrite (mode sans IA ou réaction réflexe). */
   source: 'ai' | 'script';
+  /** Le personnage montre une de ses créations (« Regarde ce que j'ai fait ! »). */
+  artwork?: ArtworkView | null;
+}
+
+/** Une création réellement réalisée par le personnage (activité « dessiner » menée à son terme). */
+export interface ArtworkView {
+  id: string;
+  subject: ArtworkSubject;
+  /** Graine du dessin : avec le sujet, elle détermine entièrement l'image (voir drawArtwork). */
+  seed: number;
+  title: string;
+  /** Objet avec lequel il a été fait (chevalet, carnet…), s'il existe encore. */
+  itemId: string | null;
+  createdAt: string;
+}
+
+/** Dessin en cours sur le chevalet (ou le carnet) : la toile se remplit avec l'avancement. */
+export interface CreationInProgress {
+  subject: ArtworkSubject;
+  seed: number;
+  title: string;
+}
+
+/** Ligne du journal de vie (narration discrète des événements importants). */
+export interface JournalEntryView {
+  id: string;
+  at: string;
+  kind: 'activity' | 'artwork' | 'passion' | 'discovery' | 'gift' | 'visit' | 'depleted';
+  text: string;
+  artworkId: string | null;
 }
 
 export interface ShopItemView {
