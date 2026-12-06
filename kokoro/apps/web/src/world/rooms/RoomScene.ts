@@ -8,12 +8,14 @@ import { mix } from '../util/color';
 import { line } from '../util/shapes';
 import { GardenBackdrop } from './GardenBackdrop';
 import { RoomWindow, type WindowSpec } from './RoomWindow';
-import { buildRoomDecor, type DoorTarget, drawDoorway } from './roomDecor';
+import { buildRoomDecor, type DoorTarget, doorwayBox, drawDoorway } from './roomDecor';
 import { drawBaseboard, drawFloor, drawWallpaper, floorColors, wallColors } from './surfaces';
 
 export interface RoomSceneEvents {
   onObjectTap(item: ItemView): void;
   onSlotTap(roomId: RoomId, slotId: string): void;
+  /** Toucher une porte : aller voir la pièce voisine. */
+  onDoorTap(roomId: RoomId): void;
 }
 
 const WINDOWS: Partial<Record<RoomId, WindowSpec>> = {
@@ -53,6 +55,8 @@ export class RoomScene {
   readonly actorLayer = new Container({ label: 'actor' });
   readonly fxLayer = new Container({ label: 'fx' });
   private readonly background = new Container({ label: 'background' });
+  /** Zones invisibles sur les portes, sous les objets (un objet devant une porte reste prioritaire). */
+  private readonly doors = new Container({ label: 'doors' });
   private readonly objectsBack = new Container({ label: 'objects' });
   private readonly objectsFront = new Container({ label: 'objects-front' });
   private readonly tint = new Graphics();
@@ -82,7 +86,18 @@ export class RoomScene {
     this.tint.rect(-r, -r, r * 2, r * 2).fill(0xffffff);
     this.tint.blendMode = 'multiply';
     this.veil.rect(-r, -r, r * 2, r * 2).fill(0xffffff);
-    this.root.addChild(this.background, this.objectsBack, this.actorLayer, this.objectsFront, this.tint, this.veil, this.lights, this.fxLayer, this.decorLayer);
+    this.root.addChild(
+      this.background,
+      this.doors,
+      this.objectsBack,
+      this.actorLayer,
+      this.objectsFront,
+      this.tint,
+      this.veil,
+      this.lights,
+      this.fxLayer,
+      this.decorLayer,
+    );
     this.decorLayer.visible = false;
     // Calques purement visuels posés au-dessus du personnage et des objets : comme le stage est
     // interactif, tout son contenu est testé au toucher. Sans cela, la teinte de nuit (qui couvre
@@ -242,6 +257,7 @@ export class RoomScene {
     };
     if (left) drawDoorway(lower, 'left', doorTarget(left));
     if (right) drawDoorway(lower, 'right', doorTarget(right));
+    this.buildDoorZones(left, right);
     this.background.addChild(lower);
     const decor = buildRoomDecor(this.id);
     this.background.addChild(decor.back);
@@ -250,6 +266,27 @@ export class RoomScene {
       this.lights.addChildAt(decor.glow, 0);
     }
     this.setClock(this.phase, this.hour);
+  }
+
+  private buildDoorZones(left: RoomId | undefined, right: RoomId | undefined): void {
+    for (const child of this.doors.removeChildren()) child.destroy();
+    for (const [side, target] of [
+      ['left', left],
+      ['right', right],
+    ] as const) {
+      if (!target) continue;
+      const { x, y, w, h } = doorwayBox(side);
+      const zone = new Graphics();
+      zone.label = `door:${target}`;
+      zone.hitArea = new Rectangle(x, y, w, h);
+      zone.eventMode = 'static';
+      zone.cursor = 'pointer';
+      zone.on('pointertap', (event: FederatedPointerEvent) => {
+        event.stopPropagation();
+        this.events.onDoorTap(target);
+      });
+      this.doors.addChild(zone);
+    }
   }
 
   private buildObjects(view: RoomView | null): void {

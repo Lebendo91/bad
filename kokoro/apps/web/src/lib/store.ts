@@ -5,6 +5,7 @@ import type {
   BubbleView,
   CharacterView,
   InventoryItemView,
+  JournalEntryView,
   MessageView,
   NotificationView,
   RewardView,
@@ -16,7 +17,7 @@ import { create } from 'zustand';
 import { ApiError, api } from './api.ts';
 
 export type Phase = 'loading' | 'auth' | 'adopt' | 'egg' | 'alive' | 'offline';
-export type Panel = null | 'profile' | 'memories' | 'settings' | 'inventory' | 'shop' | 'notifications';
+export type Panel = null | 'profile' | 'appearance' | 'journal' | 'gallery' | 'memories' | 'settings' | 'inventory' | 'shop' | 'notifications';
 
 /** Bulle affichée au-dessus du personnage. `key` change à chaque nouvelle bulle (relance l'animation). */
 export interface SpeechBubble extends BubbleView {
@@ -43,6 +44,12 @@ interface AppState {
   incoming: MessageView[];
   /** Instant (horloge du serveur) à partir duquel demander les nouveautés. */
   feedCursor: string | null;
+  /** Dernières lignes du journal de vie (narration discrète), de la plus récente à la plus ancienne. */
+  journal: JournalEntryView[];
+  loadJournal(): Promise<void>;
+  /** Ligne de narration ponctuelle (action lancée pendant la conversation…), affichée par la bande de narration. */
+  notice: { key: number; icon: string; text: string } | null;
+  narrate(line: { icon: string; text: string }): void;
   boot(): Promise<void>;
   /** Ouverture ou retour sur l'application : rattrapage, accueil, récompense. */
   visit(): Promise<void>;
@@ -82,6 +89,17 @@ export const useApp = create<AppState>((set, get) => ({
   unreadNotifications: 0,
   incoming: [],
   feedCursor: null,
+  journal: [],
+  notice: null,
+
+  narrate(line) {
+    set({ notice: { ...line, key: ++bubbleKey } });
+  },
+
+  async loadJournal() {
+    const { entries } = await api.journal();
+    set({ journal: entries });
+  },
 
   async boot() {
     try {
@@ -147,7 +165,13 @@ export const useApp = create<AppState>((set, get) => ({
     set({ notifications: feed.notifications, unreadNotifications: feed.unreadNotifications });
     if (!last) return;
     set({ feedCursor: last.createdAt, incoming: feed.messages });
-    get().say({ text: last.content, expression: last.expression ?? 'neutral', reaction: null, source: last.source === 'ai' ? 'ai' : 'script' });
+    get().say({
+      text: last.content,
+      expression: last.expression ?? 'neutral',
+      reaction: null,
+      source: last.source === 'ai' ? 'ai' : 'script',
+      artwork: last.artwork,
+    });
   },
 
   dismissWelcome() {
@@ -191,6 +215,8 @@ export const useApp = create<AppState>((set, get) => ({
       unreadNotifications: 0,
       incoming: [],
       feedCursor: null,
+      journal: [],
+      notice: null,
       phase: 'auth',
     });
   },

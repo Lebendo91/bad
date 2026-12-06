@@ -96,6 +96,8 @@ export function WorldStage() {
       onCharacterTap: () => handlers.current.characterTap(),
       onSlotTap: (roomId, slotId) => handlers.current.slotTap(roomId, slotId),
       onViewedRoomChange: (room) => useWorldUi.getState().setViewed(room),
+      // Franchir une porte : on regarde la pièce voisine ; revenir là où est le personnage reprend son suivi.
+      onDoorTap: (room) => useWorldUi.getState().showRoom(room === useApp.getState().character?.activity.roomId ? 'follow' : room),
     })
       .then((created) => {
         if (disposed) created.destroy();

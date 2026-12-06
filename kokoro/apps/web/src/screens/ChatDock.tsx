@@ -1,9 +1,11 @@
-import type { MessageView } from '@kokoro/shared';
+import type { ChatActionView, MessageView } from '@kokoro/shared';
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { aiFailureText } from '../lib/chat.ts';
 import { useChat } from '../lib/chatStore.ts';
 import { useApp } from '../lib/store.ts';
+import { ArtworkImage } from '../ui/ArtworkImage.tsx';
 import { EXPRESSION_EMOJI } from '../ui/expressions.ts';
+import { actionNarration } from '../ui/items.ts';
 import { Button, ErrorText } from '../ui/kit.tsx';
 
 const MAX_LENGTH = 500;
@@ -15,7 +17,7 @@ const MAX_LENGTH = 500;
 export function ChatDock() {
   const character = useApp((s) => s.character);
   const ai = useApp((s) => s.ai);
-  const { messages, failures, sending, pendingUser, draft, error } = useChat();
+  const { messages, failures, actions, sending, pendingUser, draft, error } = useChat();
   const setOpen = useChat((s) => s.setOpen);
   const send = useChat((s) => s.send);
   const [text, setText] = useState('');
@@ -68,7 +70,7 @@ export function ChatDock() {
       <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto px-5 py-2" aria-live="polite" aria-relevant="additions">
         {messages.length === 0 && !pendingUser && <p className="py-6 text-center text-sm text-ink-soft">Dis-lui bonjour !</p>}
         {messages.map((m) => (
-          <Message key={m.id} message={m} failure={failures[m.id] ?? null} />
+          <Message key={m.id} message={m} failure={failures[m.id] ?? null} action={actions[m.id] ?? null} name={character.name ?? ''} />
         ))}
         {pendingUser && <Bubble mine>{pendingUser}</Bubble>}
         {draft !== null && (
@@ -123,13 +125,24 @@ export function ChatDock() {
   );
 }
 
-function Message({ message, failure }: { message: MessageView; failure: string | null }) {
+function Message({ message, failure, action, name }: { message: MessageView; failure: string | null; action: ChatActionView | null; name: string }) {
   if (message.role === 'user') return <Bubble mine>{message.content}</Bubble>;
   if (message.role !== 'character') return null;
   const scripted = message.source === 'script';
+  const narration = action ? actionNarration(action, name) : null;
   return (
     <Bubble expression={message.expression ? EXPRESSION_EMOJI[message.expression] : undefined} scripted={scripted}>
       {message.content}
+      {message.artwork && (
+        <span className="mt-2 block rounded-lg bg-[#e9d3b0] p-1">
+          <ArtworkImage artwork={message.artwork} className="w-full" />
+        </span>
+      )}
+      {narration && (
+        <span className={`mt-1 block text-[0.75rem] font-bold not-italic ${action?.executed ? 'text-lavender-500' : 'text-ink-soft'}`}>
+          <span aria-hidden>{narration.icon}</span> {narration.text}
+        </span>
+      )}
       {scripted && (
         <span className="mt-1 block text-[0.7rem] font-bold not-italic text-lavender-500">
           Réaction écrite à l'avance · {aiFailureText(failure) ?? 'sans IA'}

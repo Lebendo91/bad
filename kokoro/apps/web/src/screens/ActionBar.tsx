@@ -7,9 +7,9 @@ import { useApp } from '../lib/store.ts';
 import { useAction } from '../lib/useAction.ts';
 import { useWorldUi } from '../lib/worldUi.ts';
 import { SUGGESTIONS } from '../ui/items.ts';
-import { Button, ErrorText } from '../ui/kit.tsx';
+import { ErrorText } from '../ui/kit.tsx';
 
-/** Les gestes envers le personnage : parler, offrir, caresser, proposer une activité, acheter, décorer. */
+/** Dock des gestes envers le personnage : parler, offrir, caresser, proposer une activité, acheter, décorer. */
 export function ActionBar() {
   const openPanel = useApp((s) => s.openPanel);
   const setDecorMode = useWorldUi((s) => s.setDecorMode);
@@ -37,6 +37,24 @@ export function ActionBar() {
     void act(() => api.suggest(kind));
   };
 
+  const dockButton = (icon: string, label: string, onClick: () => void, options: { pressed?: boolean; disabled?: boolean; menu?: boolean } = {}) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={options.disabled}
+      aria-label={label}
+      title={label}
+      aria-pressed={options.pressed}
+      aria-expanded={options.menu ? suggesting : undefined}
+      aria-haspopup={options.menu ? 'menu' : undefined}
+      className={`grid size-12 place-items-center rounded-full text-[1.35rem] transition active:scale-90 focus-visible:outline-2 focus-visible:outline-rose-400 disabled:opacity-50 ${
+        options.pressed ? 'bg-rose-400 shadow-soft' : 'hover:-translate-y-0.5 hover:bg-white'
+      }`}
+    >
+      <span aria-hidden>{icon}</span>
+    </button>
+  );
+
   return (
     <div className={`flex-col items-center gap-2 ${chatOpen ? 'hidden md:flex' : 'flex'}`}>
       {error && (
@@ -45,25 +63,18 @@ export function ActionBar() {
         </div>
       )}
       <div ref={menuRef} className="pointer-events-auto relative">
-        <nav className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2" aria-label="Interactions">
-          <Button size="compact" variant={chatOpen ? 'primary' : 'soft'} onClick={() => setChatOpen(!chatOpen)} aria-pressed={chatOpen}>
-            <span aria-hidden>💬</span> Parler
-          </Button>
-          <Button size="compact" variant="soft" onClick={() => openPanel('inventory')}>
-            <span aria-hidden>🎁</span> Offrir
-          </Button>
-          <Button size="compact" variant="soft" disabled={busy} onClick={() => void act(() => api.pat())}>
-            <span aria-hidden>🤲</span> Câlin
-          </Button>
-          <Button size="compact" variant="soft" disabled={busy} onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} aria-haspopup="menu">
-            <span aria-hidden>✨</span> Proposer
-          </Button>
-          <Button size="compact" variant="soft" onClick={() => openPanel('shop')}>
-            <span aria-hidden>🛍️</span> Boutique
-          </Button>
-          <Button size="compact" variant="soft" onClick={() => setDecorMode(true)}>
-            <span aria-hidden>🎨</span> Décorer
-          </Button>
+        {/* Dock d'icônes : discret, il laisse le monde au centre de l'écran. */}
+        <nav
+          className="flex items-center gap-0.5 rounded-full border border-white/70 bg-white/60 px-1.5 py-1 shadow-soft backdrop-blur"
+          aria-label="Interactions"
+        >
+          {dockButton('💬', 'Parler', () => setChatOpen(!chatOpen), { pressed: chatOpen })}
+          {dockButton('🎁', 'Offrir un cadeau', () => openPanel('inventory'))}
+          {dockButton('🤲', 'Câlin', () => void act(() => api.pat()), { disabled: busy })}
+          {dockButton('✨', 'Proposer une activité', () => setSuggesting((v) => !v), { disabled: busy, menu: true })}
+          <span aria-hidden className="mx-1 h-6 w-px bg-ink/10" />
+          {dockButton('🛍️', 'Boutique', () => openPanel('shop'))}
+          {dockButton('🪄', 'Décorer', () => setDecorMode(true))}
         </nav>
         <AnimatePresence>
           {suggesting && (

@@ -1,4 +1,4 @@
-import { type ActivityKind, ITEMS, type ItemCategory, type RoomId } from '@kokoro/shared';
+import { ACTIVITIES, type ActivityKind, type ChatActionView, ITEMS, type ItemCategory, type RoomId } from '@kokoro/shared';
 
 /** Pictogrammes des objets dans les menus (la scène, elle, dessine les objets). */
 const ITEM_ICONS: Record<string, string> = {
@@ -120,3 +120,15 @@ export const ACTIVITY_ICONS: Partial<Record<ActivityKind, string>> = {
   daydream: '💭',
   observe: '🔍',
 };
+
+/**
+ * Narration de l'intention exprimée en conversation. Le texte dit seulement ce qui a été lancé :
+ * l'activité se déroule ensuite dans la maison (jamais « c'est fait »).
+ */
+export function actionNarration(action: ChatActionView, name: string): { icon: string; text: string } {
+  const proposal = proposalFor(action.kind);
+  const what = (proposal?.label ?? ACTIVITIES[action.kind].label).toLowerCase();
+  const item = action.itemId ? ITEMS[action.itemId]?.name.toLowerCase() : undefined;
+  if (!action.executed) return { icon: '💭', text: `${name} voulait ${what}, mais ce n'est pas possible maintenant.` };
+  return { icon: proposal?.icon ?? ACTIVITY_ICONS[action.kind] ?? '✨', text: `${name} part ${what.replace(/^aller /, '')}${item ? ` (${item})` : ''}.` };
+}

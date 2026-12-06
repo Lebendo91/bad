@@ -2,7 +2,7 @@ import type { InterestTag, MemoryType, MemoryView, ProfileView, TraitKey, UserSe
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../lib/api.ts';
 import { useApp } from '../lib/store.ts';
-import { Button, Chip, ErrorText } from '../ui/kit.tsx';
+import { Button, Chip, ErrorText, Gauge } from '../ui/kit.tsx';
 
 const TRAIT_NAMES: Record<TraitKey, string> = {
   shyness: 'Timidité',
@@ -23,6 +23,14 @@ export const INTEREST_NAMES: Record<InterestTag, string> = {
   games: 'Jeux',
   stars: 'Étoiles',
 };
+const NEEDS = [
+  { key: 'hunger', label: 'Faim', icon: '🍙', color: 'var(--color-peach-300)' },
+  { key: 'thirst', label: 'Soif', icon: '💧', color: 'var(--color-sky-300)' },
+  { key: 'energy', label: 'Énergie', icon: '⚡', color: 'var(--color-lavender-300)' },
+  { key: 'fun', label: 'Amusement', icon: '🎈', color: 'var(--color-rose-300)' },
+  { key: 'social', label: 'Compagnie', icon: '💗', color: 'var(--color-rose-400)' },
+] as const;
+
 const PHASE_NAMES = { morning: 'le matin', afternoon: "l'après-midi", evening: 'le soir', night: 'la nuit' } as const;
 
 /** Chargement simple avec gestion d'erreur, pour les panneaux. */
@@ -40,12 +48,27 @@ function useLoad<T>(load: () => Promise<T>) {
 
 export function ProfilePanel() {
   const character = useApp((s) => s.character);
+  const stars = useApp((s) => s.stars);
   const { data, error } = useLoad(useCallback(() => api.profile().then((r) => r.profile), []));
   if (!character) return null;
   const profile: ProfileView | null = data;
   return (
     <div className="flex flex-col gap-5">
       <ErrorText>{error}</ErrorText>
+      {/* Les besoins ne sont plus affichés en permanence : on vient les voir ici. */}
+      <section aria-label="En ce moment" className="rounded-3xl bg-cream-100/70 p-4">
+        <p className="mb-2 font-bold">
+          {character.activity.label} · {character.mood.label}
+        </p>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {NEEDS.map((n) => (
+            <Gauge key={n.key} label={n.label} icon={n.icon} color={n.color} value={character.needs[n.key]} />
+          ))}
+        </div>
+        <p className="mt-2 text-sm font-bold text-amber-500">
+          <span aria-hidden>⭐</span> {stars} étoile{stars > 1 ? 's' : ''}
+        </p>
+      </section>
       <section>
         <p className="leading-relaxed">{character.identity.bio}</p>
         <p className="mt-2 text-sm text-ink-soft">

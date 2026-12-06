@@ -29,6 +29,8 @@ export interface WorldRendererOptions {
   /** Mode décoration uniquement. */
   onSlotTap?: (roomId: RoomId, slotId: string) => void;
   onViewedRoomChange?: (roomId: RoomId) => void;
+  /** Porte touchée : la pièce voisine de ce côté. */
+  onDoorTap?: (roomId: RoomId) => void;
 }
 
 /** En dessous de ce rapport largeur/hauteur, la scène est cadrée sur la hauteur et la caméra suit le personnage. */
@@ -227,6 +229,9 @@ export class WorldRenderer {
         onObjectTap: (item) => this.handleObjectTap(item),
         onSlotTap: (roomId, slotId) => {
           if (!this.consumeDrag()) this.options.onSlotTap?.(roomId, slotId);
+        },
+        onDoorTap: (roomId) => {
+          if (!this.consumeDrag()) this.options.onDoorTap?.(roomId);
         },
       });
       room.setData(null, this.roomViews);

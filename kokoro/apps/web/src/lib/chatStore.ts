@@ -1,5 +1,6 @@
-import type { MessageView } from '@kokoro/shared';
+import type { ChatActionView, MessageView } from '@kokoro/shared';
 import { create } from 'zustand';
+import { actionNarration } from '../ui/items.ts';
 import { ApiError, api } from './api.ts';
 import { streamChat } from './chat.ts';
 import { useApp } from './store.ts';
@@ -9,6 +10,8 @@ interface ChatState {
   messages: MessageView[];
   /** Raison de l'absence de l'IA, par identifiant de réponse écrite (connue pour les échanges de cette session). */
   failures: Record<string, string>;
+  /** Intention exprimée par une réplique, et si elle a réellement été lancée (échanges de cette session). */
+  actions: Record<string, ChatActionView>;
   sending: boolean;
   /** Message de l'utilisateur affiché tout de suite, en attendant la confirmation du serveur. */
   pendingUser: string | null;
@@ -24,7 +27,7 @@ interface ChatState {
 
 let controller: AbortController | null = null;
 
-const INITIAL = { open: false, messages: [], failures: {}, sending: false, pendingUser: null, draft: null, error: null };
+const INITIAL = { open: false, messages: [], failures: {}, actions: {}, sending: false, pendingUser: null, draft: null, error: null };
 
 export const useChat = create<ChatState>((set, get) => ({
   ...INITIAL,
@@ -65,9 +68,11 @@ export const useChat = create<ChatState>((set, get) => ({
       set((s) => ({
         messages: [...s.messages, turn.userMessage, turn.reply],
         failures: turn.aiFailure ? { ...s.failures, [turn.reply.id]: turn.aiFailure } : s.failures,
+        actions: turn.action ? { ...s.actions, [turn.reply.id]: turn.action } : s.actions,
       }));
       const current = useApp.getState();
       current.setCharacter(turn.character);
+      if (turn.action) current.narrate(actionNarration(turn.action, turn.character.name ?? ''));
       current.say({
         text: turn.reply.content,
         expression: turn.reply.expression ?? 'neutral',

@@ -7,12 +7,21 @@ import { drawOvalRug, FLOOR_TOP, type WallColors } from './surfaces';
 
 export type DoorTarget = { kind: 'indoor'; wall: WallColors; floor: WallColors } | { kind: 'garden' } | { kind: 'house' };
 
+const DOOR_W = 150;
+const DOOR_TOP = 250;
+
+/** Rectangle de l'arche (zone de toucher de la porte). */
+export function doorwayBox(side: 'left' | 'right'): { x: number; y: number; w: number; h: number } {
+  const x = side === 'left' ? -58 : WORLD_W + 58 - DOOR_W;
+  return { x, y: DOOR_TOP, w: DOOR_W, h: FLOOR_TOP - DOOR_TOP };
+}
+
 /** Arche ouverte au bord de la pièce, avec un aperçu de la pièce voisine. */
 export function drawDoorway(g: Graphics, side: 'left' | 'right', target: DoorTarget): void {
-  const w = 150;
-  const x0 = side === 'left' ? -58 : WORLD_W + 58 - w;
+  const w = DOOR_W;
+  const x0 = doorwayBox(side).x;
   const x1 = x0 + w;
-  const top = 250;
+  const top = DOOR_TOP;
   const r = w / 2;
   const arch = (gg: Graphics): Graphics =>
     gg

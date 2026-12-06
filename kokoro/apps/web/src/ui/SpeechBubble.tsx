@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
 import { useApp } from '../lib/store.ts';
+import { ArtworkImage } from './ArtworkImage.tsx';
 
 /**
  * Bulle de manga. Elle se place au-dessus de son conteneur, un point d'ancrage de taille nulle que
@@ -42,6 +43,11 @@ export function SpeechBubble({ elsewhere }: { elsewhere?: string | null }) {
             </span>
           )}
           {bubble.text}
+          {bubble.artwork && (
+            <span className="mt-2 block rounded-lg bg-[#e9d3b0] p-1 shadow-soft">
+              <ArtworkImage artwork={bubble.artwork} className="w-full" />
+            </span>
+          )}
           {bubble.source === 'script' && (
             <span className="ml-1.5 align-middle text-[0.7rem] font-bold text-lavender-500" title="Réplique écrite à l'avance, pas générée par l'IA">
               ✎
