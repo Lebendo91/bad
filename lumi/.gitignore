@@ -1,0 +1,9 @@
+# Godot
+.godot/
+*.translation
+# Exécutables et modèles locaux (installés par tools/, jamais versionnés)
+runtime/
+models/
+build/
+# Rapports temporaires
+tests/out/
