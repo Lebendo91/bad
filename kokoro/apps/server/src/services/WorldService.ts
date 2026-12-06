@@ -21,6 +21,8 @@ import type { CharacterService } from './CharacterService.ts';
 import { toWorldView } from './views.ts';
 
 export const MAX_PURCHASE_QUANTITY = 10;
+/** Créations envoyées avec le monde (affichées dans la scène). */
+export const RECENT_ARTWORKS = 6;
 
 /**
  * Monde, inventaire, boutique et décoration. Toute modification des objets passe par
@@ -37,7 +39,9 @@ export class WorldService {
       where: { characterId },
       include: { rooms: { include: { objects: { orderBy: { placedAt: 'asc' } } } } },
     });
-    return toWorldView(world.rooms);
+    // Les dernières créations sont accrochées dans l'atelier (corde à dessins) ; la galerie montre le reste.
+    const artworks = await this.db.artwork.findMany({ where: { characterId }, orderBy: { createdAt: 'desc' }, take: RECENT_ARTWORKS });
+    return toWorldView(world.rooms, artworks);
   }
 
   async inventory(userId: string): Promise<InventoryItemView[]> {

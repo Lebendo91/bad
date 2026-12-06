@@ -24,7 +24,8 @@ export interface SpontaneousNotification {
 
 export interface SpontaneousOutcome {
   notifications: SpontaneousNotification[];
-  bubble: { bubble: BubbleView; at: number } | null;
+  /** `artworkStartedAt` : la bulle montre la création commencée à cet instant (résolue à l'enregistrement). */
+  bubble: { bubble: BubbleView; at: number; artworkStartedAt: number | null } | null;
 }
 
 export interface SpontaneousContext {
@@ -77,6 +78,7 @@ interface Candidate {
   chance: number;
   notification: { title: string; body: string } | null;
   bubble: BubbleView | null;
+  artworkStartedAt?: number;
 }
 
 const say = (text: string, expression: BubbleView['expression'], reaction: BubbleView['reaction'] = null): BubbleView => ({
@@ -123,6 +125,7 @@ function candidatesFor(event: SimEvent, ctx: SpontaneousContext): Candidate[] {
           chance: shareable.kind === 'artwork' ? 0.5 : 0.3,
           notification: { title, body: `« ${shareable.text} »` },
           bubble: say(`${intro}${shareable.text}`, shareable.kind === 'discovery' ? 'surprised' : 'happy', 'joy'),
+          artworkStartedAt: shareable.artworkStartedAt,
         },
       ];
     }
@@ -193,7 +196,7 @@ export function pickSpontaneous(state: SimState, events: SimEvent[], ctx: Sponta
     const lastBubble = cooldowns.spontaneous_bubble;
     const fresh = accepted.filter((c) => c.bubble && ctx.now - c.at <= FRESH_EVENT_MS).sort((a, b) => b.priority - a.priority)[0];
     if (fresh?.bubble && (lastBubble === undefined || ctx.now - lastBubble >= BUBBLE_COOLDOWN_MS)) {
-      bubble = { bubble: fresh.bubble, at: fresh.at };
+      bubble = { bubble: fresh.bubble, at: fresh.at, artworkStartedAt: fresh.artworkStartedAt ?? null };
       cooldowns.spontaneous_bubble = ctx.now;
     }
   } else {

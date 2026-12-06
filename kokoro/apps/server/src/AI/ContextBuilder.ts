@@ -110,7 +110,7 @@ export class ContextBuilder {
     const name = character.name ?? 'Kokoro';
     const current = snapshot(state, now);
     const mood = computeMood(current.emotions, pronoun);
-    const activity = toActivityView(state.activity, pronoun);
+    const activity = toActivityView(state.activity, state);
     const hour = localHour(now, state.timezone);
     const rel = relationshipView(character.relationship, now);
     const topEmotions = (Object.entries(current.emotions) as [EmotionKey, number][])

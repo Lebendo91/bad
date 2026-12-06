@@ -2,7 +2,10 @@ import {
   ACTIVITIES,
   type ActivityView,
   type Appearance,
+  type ArtworkSubject,
+  type ArtworkView,
   type CharacterView,
+  creationFor,
   type Identity,
   RELATIONSHIP_TITLES,
   ROOM_LIST,
@@ -11,7 +14,7 @@ import {
   type WorldView,
 } from '@kokoro/shared';
 import { computeMood } from '../AI/EmotionEngine.ts';
-import type { Relationship, Room } from '../generated/prisma/client.ts';
+import type { Artwork, Relationship, Room } from '../generated/prisma/client.ts';
 import { dayPhaseAt, localHour } from '../lib/clock.ts';
 import { agree, resolveInclusive } from '../lib/grammar.ts';
 import { snapshot } from '../simulation/SimulationEngine.ts';
@@ -20,8 +23,9 @@ import type { LoadedCharacter } from './CharacterStore.ts';
 
 /** Conversion de l'état interne vers les vues envoyées au client (aucune donnée technique). */
 
-export function toActivityView(a: SimActivity, pronoun: SimState['pronoun']): ActivityView {
+export function toActivityView(a: SimActivity, state: Pick<SimState, 'pronoun' | 'seed'>): ActivityView {
   const def = ACTIVITIES[a.kind];
+  const { pronoun } = state;
   return {
     id: a.id ?? 'pending',
     kind: a.kind,
@@ -41,7 +45,13 @@ export function toActivityView(a: SimActivity, pronoun: SimState['pronoun']): Ac
           mode: a.travel.mode,
         }
       : null,
+    // Le dessin en cours : la toile peut se remplir au fil de l'activité, avec le dessin qui sera enregistré.
+    creation: a.kind === 'draw' ? creationFor(state.seed, a.startedAt) : null,
   };
+}
+
+export function toArtworkView(a: Artwork): ArtworkView {
+  return { id: a.id, subject: a.subject as ArtworkSubject, seed: a.seed, title: a.title, itemId: a.itemId, createdAt: a.createdAt.toISOString() };
 }
 
 export function relationshipView(rel: Relationship | null, now: number) {
@@ -63,7 +73,7 @@ export function toCharacterView(loaded: LoadedCharacter, now: number): Character
   const { character, state } = loaded;
   const current = snapshot(state, now);
   const mood = computeMood(current.emotions, state.pronoun);
-  const activity = toActivityView(state.activity, state.pronoun);
+  const activity = toActivityView(state.activity, state);
   const sleeping = (state.activity.kind === 'sleep' || state.activity.kind === 'nap') && now >= state.activity.startedAt;
   return {
     id: character.id,
@@ -86,6 +96,7 @@ export function toCharacterView(loaded: LoadedCharacter, now: number): Character
 
 export function toWorldView(
   rooms: (Room & { objects: { id: string; itemId: string; slotId: string | null; usesLeft: number | null; giftedAt: Date | null }[] })[],
+  artworks: Artwork[],
 ): WorldView {
   const byKey = new Map(rooms.map((r) => [r.key, r]));
   return {
@@ -105,6 +116,7 @@ export function toWorldView(
           .map((o) => ({ id: o.id, itemId: o.itemId, roomId: def.id, usesLeft: o.usesLeft, gifted: o.giftedAt !== null })),
       } satisfies RoomView;
     }),
+    artworks: artworks.map(toArtworkView),
   };
 }
 

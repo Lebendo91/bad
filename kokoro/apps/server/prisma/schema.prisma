@@ -81,6 +81,7 @@ model Character {
   conversations  Conversation[]
   events         Event[]
   notifications  Notification[]
+  artworks       Artwork[]
 
   @@index([userId])
   @@map("characters")
@@ -291,8 +292,11 @@ model Message {
   /// Message envoyé à l'initiative du personnage (événement spontané).
   initiative     Boolean      @default(false)
   source         String       @default("ai") // ai | script | user
+  /// Création montrée avec ce message (facultatif).
+  artworkId      String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  artwork        Artwork?     @relation(fields: [artworkId], references: [id], onDelete: SetNull)
 
   @@index([conversationId, createdAt])
   @@map("messages")
@@ -310,6 +314,26 @@ model Event {
 
   @@index([characterId, occurredAt])
   @@map("events")
+}
+
+/// Créations du personnage (dessins). L'image se reconstruit à partir de (subject, seed).
+model Artwork {
+  id          String    @id @default(cuid())
+  characterId String
+  subject     String
+  seed        Int
+  title       String
+  /// Objet sur lequel l'œuvre a été faite (chevalet, carnet…).
+  itemId      String?
+  /// Début du dessin : avec le personnage, identifie l'activité (une seule œuvre par dessin).
+  startedAt   DateTime
+  createdAt   DateTime  @default(now())
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  messages    Message[]
+
+  @@unique([characterId, startedAt])
+  @@index([characterId, createdAt])
+  @@map("artworks")
 }
 
 model Notification {

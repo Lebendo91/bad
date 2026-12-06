@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ACTIVITIES, type Emotions, getItem, type Interests, type RoomId, type Traits } from '@kokoro/shared';
+import { ACTIVITIES, type Emotions, getItem, type Interests, ROOM_LIST, type RoomDef, type RoomId, STARTER_PLACEMENTS, type Traits } from '@kokoro/shared';
 import type { MemoryEngine, Tx } from '../AI/MemoryEngine.ts';
 import type { Db } from '../db.ts';
 import type { Character, Prisma, Relationship, User } from '../generated/prisma/client.ts';
@@ -47,7 +47,7 @@ export class CharacterStore {
   ) {}
 
   async load(characterId: string, userPresent: boolean): Promise<LoadedCharacter> {
-    const character = await this.db.character.findUniqueOrThrow({
+    const query = {
       where: { id: characterId },
       include: {
         personality: true,
@@ -57,7 +57,11 @@ export class CharacterStore {
         user: true,
         world: { include: { rooms: { include: { objects: true } } } },
       },
-    });
+    } as const;
+    let character = await this.db.character.findUniqueOrThrow(query);
+    if (character.world && (await this.addMissingRooms(character.world.id, character.world.rooms))) {
+      character = await this.db.character.findUniqueOrThrow(query);
+    }
     const { personality, emotionalState, needs, world, user } = character;
     if (!personality || !emotionalState || !needs || !world) throw new Error(`Personnage incomplet en base : ${characterId}`);
     const stored = character.simState as unknown as StoredSim;
@@ -121,6 +125,24 @@ export class CharacterStore {
       affection: character.relationship?.affection ?? 5,
     };
     return { character, user, state, roomIds, loadedObjects: new Map(objects.map((o) => [o.id, { ...o }])) };
+  }
+
+  /**
+   * Pièces ajoutées après la création du monde (l'atelier) : créées une seule fois, avec leurs
+   * meubles de départ. N'efface ni ne déplace rien. La contrainte unique (worldId, key) protège
+   * contre deux chargements simultanés : le second échoue sans effet et relit la pièce créée.
+   */
+  private async addMissingRooms(worldId: string, rooms: { key: string }[]): Promise<boolean> {
+    const present = new Set(rooms.map((r) => r.key));
+    const missing = ROOM_LIST.filter((room) => !present.has(room.id));
+    for (const room of missing) {
+      try {
+        await this.db.room.create({ data: { worldId, ...starterRoom(room) } });
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+      }
+    }
+    return missing.length > 0;
   }
 
   /**
@@ -239,7 +261,19 @@ export class CharacterStore {
 
   private async writeEventConsequences(tx: Tx, characterId: string, events: SimEvent[]): Promise<void> {
     const journal: Prisma.EventCreateManyInput[] = [];
+    const artworks: Prisma.ArtworkCreateManyInput[] = [];
     for (const e of events) {
+      if (e.type === 'activity_completed' && e.artwork) {
+        artworks.push({
+          characterId,
+          subject: e.artwork.subject,
+          seed: e.artwork.seed,
+          title: e.artwork.title,
+          itemId: e.itemId,
+          startedAt: new Date(e.activity.startedAt),
+          createdAt: new Date(e.at),
+        });
+      }
       if (e.type === 'activity_completed' && e.memory) {
         const def = ACTIVITIES[e.activity.kind];
         await this.memory.store(
@@ -282,6 +316,8 @@ export class CharacterStore {
       }
     }
     if (journal.length > 0) await tx.event.createMany({ data: journal });
+    // Une seule œuvre par dessin : la contrainte (characterId, startedAt) rend l'écriture idempotente.
+    if (artworks.length > 0) await tx.artwork.createMany({ data: artworks, skipDuplicates: true });
   }
 }
 
@@ -294,6 +330,23 @@ const PASSION_MEMORY: Record<keyof Interests, string> = {
   games: 'Jouer est devenu une passion, je ne me lasse pas des parties de ballon.',
   stars: 'Les étoiles me fascinent : je pourrais les contempler toute la nuit.',
 };
+
+/** Données de création d'une pièce neuve : thème par défaut et meubles de départ. */
+export function starterRoom(room: RoomDef) {
+  return {
+    key: room.id,
+    wallpaper: room.defaultWallpaper,
+    floor: room.defaultFloor,
+    objects: {
+      create: STARTER_PLACEMENTS.filter((p) => room.slots.some((s) => s.id === p.slotId)).map((p) => ({
+        id: randomUUID(),
+        itemId: p.itemId,
+        slotId: p.slotId,
+        usesLeft: getItem(p.itemId).uses,
+      })),
+    },
+  };
+}
 
 export function newObjectId(): string {
   return randomUUID();

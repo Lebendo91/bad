@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { type CharacterView, getItem, ROOM_LIST, ROOMS, STARTER_INVENTORY, STARTER_PLACEMENTS } from '@kokoro/shared';
+import { type CharacterView, ROOM_LIST, ROOMS, STARTER_INVENTORY } from '@kokoro/shared';
 import { applyEmotionDeltas, baselineEmotions } from '../AI/EmotionEngine.ts';
 import type { MemoryEngine, Tx } from '../AI/MemoryEngine.ts';
 import { generateCharacter } from '../AI/PersonalityEngine.ts';
@@ -10,7 +10,7 @@ import type { Clock } from '../lib/clock.ts';
 import { agree, type Pronoun } from '../lib/grammar.ts';
 import { advance, reanchor } from '../simulation/SimulationEngine.ts';
 import { emptyFlags, type SimActivity, type SimEvent, type SimState } from '../simulation/types.ts';
-import { type CharacterStore, type LoadedCharacter, VersionConflictError } from './CharacterStore.ts';
+import { type CharacterStore, type LoadedCharacter, starterRoom, VersionConflictError } from './CharacterStore.ts';
 import type { PresenceTracker } from './PresenceTracker.ts';
 import type { SpontaneousService } from './SpontaneousService.ts';
 import { toCharacterView } from './views.ts';
@@ -102,19 +102,7 @@ export class CharacterService {
           world: {
             create: {
               rooms: {
-                create: ROOM_LIST.map((room) => ({
-                  key: room.id,
-                  wallpaper: room.defaultWallpaper,
-                  floor: room.defaultFloor,
-                  objects: {
-                    create: STARTER_PLACEMENTS.filter((p) => room.slots.some((s) => s.id === p.slotId)).map((p) => ({
-                      id: randomUUID(),
-                      itemId: p.itemId,
-                      slotId: p.slotId,
-                      usesLeft: getItem(p.itemId).uses,
-                    })),
-                  },
-                })),
+                create: ROOM_LIST.map(starterRoom),
               },
             },
           },

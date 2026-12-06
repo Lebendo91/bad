@@ -1,11 +1,11 @@
-import { ACTIVITIES, type ActivityKind, BASE_NEED_RATES, getItem, INTEREST_TAGS, NEED_KEYS, type Needs } from '@kokoro/shared';
+import { ACTIVITIES, type ActivityKind, BASE_NEED_RATES, creationFor, getItem, INTEREST_TAGS, NEED_KEYS, type Needs } from '@kokoro/shared';
 import { chooseNextActivity } from '../AI/DecisionEngine.ts';
 import { applyEmotionDeltas, evolveEmotions } from '../AI/EmotionEngine.ts';
 import { applyExperience } from '../AI/PersonalityEngine.ts';
 import { dayPhaseAt, localHour } from '../lib/clock.ts';
 import { clamp, SeededRandom } from '../lib/rng.ts';
 import { activityMemory } from './content.ts';
-import type { Habits, SimActivity, SimEvent, SimState } from './types.ts';
+import type { Habits, Shareable, SimActivity, SimEvent, SimState } from './types.ts';
 
 /**
  * Simulation événementielle : au lieu de « tiquer » chaque seconde, on saute d'une fin
@@ -154,22 +154,36 @@ function completeActivity(state: SimState, at: number, rng: SeededRandom, events
   }
   if (act.kind === 'greet_user') state.flags.lastGreetAt = at;
 
+  // Une création n'existe que si le dessin a été mené à son terme : une interruption ne produit rien.
+  const artwork = !interrupted && act.kind === 'draw' && minutes > 0 ? creationFor(state.seed, act.startedAt) : null;
+
   // Souvenir personnel : seulement pour les activités marquantes, avec une part de hasard.
+  // Une création terminée laisse toujours un souvenir (et l'envie de la montrer).
   let memory: string | null = null;
   let importance = 0;
   const interestBoost = def.interest ? state.interests[def.interest] : 0;
-  if (!interrupted && def.memorability > 0 && rng.chance(Math.min(0.9, def.memorability * (0.7 + interestBoost)))) {
+  const remembered = !interrupted && def.memorability > 0 && rng.chance(Math.min(0.9, def.memorability * (0.7 + interestBoost)));
+  if (remembered || artwork) {
     const item = itemId ? getItem(itemId) : null;
-    const m = activityMemory(act.kind, def.pastLabel, item && !item.fixed ? item.name : null, state.interests, rng);
+    const m = activityMemory(act.kind, def.pastLabel, item && !item.fixed ? item.name : null, rng, artwork);
     memory = m.text;
     importance = round(clamp(0.25 + def.memorability * 0.5 + interestBoost * 0.2, 0, 1));
     if (m.shareKind) {
-      const shareable = { kind: m.shareKind, text: m.text, at };
+      const shareable: Shareable = { kind: m.shareKind, text: m.text, at, ...(artwork ? { artworkStartedAt: act.startedAt } : {}) };
       state.flags.shareables = [...state.flags.shareables, shareable].slice(-5);
       events.push({ type: 'shareable', shareable });
     }
   }
-  events.push({ type: 'activity_completed', activity: { ...act, endsAt: Math.min(at, act.endsAt) }, itemId, minutes: round(minutes), at, memory, importance });
+  events.push({
+    type: 'activity_completed',
+    activity: { ...act, endsAt: Math.min(at, act.endsAt) },
+    itemId,
+    minutes: round(minutes),
+    at,
+    memory,
+    importance,
+    artwork,
+  });
 }
 
 function startNext(state: SimState, at: number, rng: SeededRandom, events: SimEvent[], forced?: { kind: ActivityKind; objectId: string | null }): void {

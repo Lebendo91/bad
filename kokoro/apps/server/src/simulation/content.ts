@@ -1,21 +1,10 @@
-import type { ActivityKind, Interests } from '@kokoro/shared';
+import { type ActivityKind, ARTWORK_INFO, type CreationInProgress } from '@kokoro/shared';
 import type { SeededRandom } from '../lib/rng.ts';
 
 /**
  * Contenu écrit (non généré par IA) qui donne de la matière aux souvenirs personnels :
  * sujets de dessins, découvertes, anecdotes. L'IA peut ensuite s'en servir comme base.
  */
-
-const ARTWORK_SUBJECTS = [
-  'un nuage en forme de lapin',
-  'le jardin sous une pluie d’étoiles',
-  'un chat qui fait de la balançoire',
-  'une maison dans une tasse de thé',
-  'la lune qui mange une crêpe',
-  'un dragon tout doux qui fait la sieste',
-  'mon reflet dans une goutte de rosée',
-  'une baleine qui vole au-dessus des toits',
-];
 
 const DISCOVERIES: Partial<Record<ActivityKind, string[]>> = {
   explore: [
@@ -50,12 +39,17 @@ export interface ActivityMemory {
 }
 
 /** Texte d'un souvenir personnel à la première personne pour une activité marquante. */
-export function activityMemory(kind: ActivityKind, pastLabel: string, itemName: string | null, interests: Interests, rng: SeededRandom): ActivityMemory {
+export function activityMemory(
+  kind: ActivityKind,
+  pastLabel: string,
+  itemName: string | null,
+  rng: SeededRandom,
+  creation: Pick<CreationInProgress, 'subject'> | null = null,
+): ActivityMemory {
   switch (kind) {
-    case 'draw': {
-      const subject = interests.stars > 0.5 && rng.chance(0.4) ? 'une constellation inventée' : rng.pick(ARTWORK_SUBJECTS);
-      return { text: `J'ai dessiné ${subject}.`, shareKind: 'artwork' };
-    }
+    case 'draw':
+      // Le souvenir décrit le dessin réellement enregistré (même sujet que l'œuvre de la galerie).
+      return { text: `J'ai dessiné ${creation ? ARTWORK_INFO[creation.subject].phrase : 'un petit croquis'}.`, shareKind: creation ? 'artwork' : null };
     case 'read':
       return {
         text: itemName ? `J'ai lu « ${itemName} » : l'histoire d'${rng.pick(STORIES)}.` : `J'ai lu l'histoire d'${rng.pick(STORIES)}.`,

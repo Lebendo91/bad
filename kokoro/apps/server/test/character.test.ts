@@ -38,8 +38,15 @@ describe('Naissance du personnage', () => {
       where: { characterId: first.json().character.id },
       include: { rooms: { include: { objects: true } } },
     });
-    expect(world.rooms.map((r) => r.key).sort()).toEqual(['bedroom', 'garden', 'kitchen', 'living']);
-    expect(world.rooms.flatMap((r) => r.objects)).toHaveLength(12);
+    expect(world.rooms.map((r) => r.key).sort()).toEqual(['atelier', 'bedroom', 'garden', 'kitchen', 'living']);
+    // 12 meubles dans les 4 pièces d'origine, 7 dans l'atelier.
+    expect(world.rooms.flatMap((r) => r.objects)).toHaveLength(19);
+    expect(
+      world.rooms
+        .find((r) => r.key === 'atelier')
+        ?.objects.map((o) => o.itemId)
+        .sort(),
+    ).toEqual(['art_chair', 'art_table', 'artwork_line', 'bookshelf', 'easel', 'flower_vase', 'paint_pots']);
     const inventory = await t.ctx.db.inventoryItem.findMany({ where: { userId: user.id }, orderBy: { itemId: 'asc' } });
     expect(inventory.map((i) => [i.itemId, i.quantity])).toEqual([
       ['manga_volume', 1],

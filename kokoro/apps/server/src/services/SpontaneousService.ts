@@ -6,6 +6,7 @@ import { pickSpontaneous } from '../simulation/spontaneous.ts';
 import type { SimEvent, SimState } from '../simulation/types.ts';
 import { readSettings } from './AuthService.ts';
 import type { LoadedCharacter } from './CharacterStore.ts';
+import { toArtworkView } from './views.ts';
 
 const eventAt = (e: SimEvent): number => (e.type === 'shareable' ? e.shareable.at : e.at);
 
@@ -68,7 +69,16 @@ export class SpontaneousService {
           })),
         });
       }
-      if (outcome.bubble) await appendCharacterMessage(tx, characterId, outcome.bubble.bubble, now);
+      if (outcome.bubble) {
+        let { bubble } = outcome.bubble;
+        const { artworkStartedAt } = outcome.bubble;
+        // L'œuvre vient d'être écrite dans cette même transaction : la bulle la montre.
+        if (artworkStartedAt !== null) {
+          const artwork = await tx.artwork.findUnique({ where: { characterId_startedAt: { characterId, startedAt: new Date(artworkStartedAt) } } });
+          if (artwork) bubble = { ...bubble, artwork: toArtworkView(artwork) };
+        }
+        await appendCharacterMessage(tx, characterId, bubble, now);
+      }
     };
   }
 }

@@ -37,6 +37,7 @@ export async function lifeRoutes(app: FastifyInstance, ctx: AppContext): Promise
             where: { conversation: { characterId: id }, initiative: true, createdAt: { gt: new Date(after) } },
             orderBy: { createdAt: 'asc' },
             take: 20,
+            include: { artwork: true },
           })
         : [],
       ctx.db.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 30 }),

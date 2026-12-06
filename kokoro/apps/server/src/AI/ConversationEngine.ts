@@ -1,13 +1,13 @@
 import { type BubbleView, type ChatTurnView, EXPRESSIONS, type Expression, type MessageView } from '@kokoro/shared';
 import { z } from 'zod';
 import type { Db } from '../db.ts';
-import type { Conversation, Message, User } from '../generated/prisma/client.ts';
+import type { Artwork, Conversation, Message, User } from '../generated/prisma/client.ts';
 import type { Clock } from '../lib/clock.ts';
 import { agree } from '../lib/grammar.ts';
 import { clamp, SeededRandom } from '../lib/rng.ts';
 import type { CharacterService } from '../services/CharacterService.ts';
 import type { LoadedCharacter } from '../services/CharacterStore.ts';
-import { toCharacterView } from '../services/views.ts';
+import { toArtworkView, toCharacterView } from '../services/views.ts';
 import { interrupt, reanchor } from '../simulation/SimulationEngine.ts';
 import type { ContextBuilder } from './ContextBuilder.ts';
 import { applyEmotionDeltas } from './EmotionEngine.ts';
@@ -26,7 +26,7 @@ const SUMMARIZE_AFTER = 24;
 const EXPRESSION_SET = new Set<string>(EXPRESSIONS);
 const TAG = /<expr:([a-z_]+)>/g;
 
-export function toMessageView(m: Message): MessageView {
+export function toMessageView(m: Message & { artwork?: Artwork | null }): MessageView {
   return {
     id: m.id,
     role: m.role as MessageView['role'],
@@ -35,6 +35,7 @@ export function toMessageView(m: Message): MessageView {
     createdAt: m.createdAt.toISOString(),
     initiative: m.initiative,
     source: m.source as MessageView['source'],
+    artwork: m.artwork ? toArtworkView(m.artwork) : null,
   };
 }
 
@@ -131,7 +132,7 @@ async function currentConversation(db: Tx, characterId: string, now: number): Pr
  * Le personnage prend la parole de lui-même (réaction, retour de l'utilisateur, moment spontané).
  * Utilisable dans une transaction, pour être enregistré avec l'état qui l'a provoqué.
  */
-export async function appendCharacterMessage(db: Tx, characterId: string, bubble: BubbleView, at: number): Promise<Message> {
+export async function appendCharacterMessage(db: Tx, characterId: string, bubble: BubbleView, at: number) {
   const conversation = await currentConversation(db, characterId, at);
   const message = await db.message.create({
     data: {
@@ -141,8 +142,10 @@ export async function appendCharacterMessage(db: Tx, characterId: string, bubble
       expression: bubble.expression,
       source: bubble.source,
       initiative: true,
+      artworkId: bubble.artwork?.id ?? null,
       createdAt: new Date(at),
     },
+    include: { artwork: true },
   });
   await db.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date(at) } });
   return message;
@@ -164,6 +167,7 @@ export class ConversationEngine {
       where: { conversation: { characterId }, ...(options.before ? { createdAt: { lt: options.before } } : {}) },
       orderBy: { createdAt: 'desc' },
       take: Math.min(100, options.limit ?? 40),
+      include: { artwork: true },
     });
     return messages.reverse().map(toMessageView);
   }

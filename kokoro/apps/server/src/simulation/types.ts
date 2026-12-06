@@ -1,4 +1,4 @@
-import type { ActivityKind, Emotions, Interests, InterestTag, Needs, RoomId, Traits } from '@kokoro/shared';
+import type { ActivityKind, CreationInProgress, Emotions, Interests, InterestTag, Needs, RoomId, Traits } from '@kokoro/shared';
 import type { Pronoun } from '../lib/grammar.ts';
 
 export interface SimObject {
@@ -50,6 +50,8 @@ export interface Shareable {
   kind: 'artwork' | 'discovery' | 'story' | 'passion' | 'cooking';
   text: string;
   at: number;
+  /** Pour une création : début du dessin, qui identifie l'œuvre enregistrée. */
+  artworkStartedAt?: number;
 }
 
 export interface SimState {
@@ -86,6 +88,8 @@ export type SimEvent =
       at: number;
       memory: string | null;
       importance: number;
+      /** Création réellement terminée (dessin mené à son terme), sinon null. */
+      artwork: CreationInProgress | null;
     }
   | { type: 'object_depleted'; objectId: string; itemId: string; at: number }
   | { type: 'passion_discovered'; interest: InterestTag; at: number }

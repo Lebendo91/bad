@@ -94,7 +94,11 @@ describe('Aménagement du monde', () => {
     const { cookies } = await hatched();
     expect((await send('PATCH', '/api/world/rooms/bedroom', cookies, { wallpaper: 'sky' })).statusCode).toBe(400);
     const res = await send('PATCH', '/api/world/rooms/bedroom', cookies, { wallpaper: 'rose_hearts', floor: 'rose_carpet' });
-    expect(res.json().world.rooms[0]).toMatchObject({ id: 'bedroom', wallpaper: 'rose_hearts', floor: 'rose_carpet' });
+    expect(res.json().world.rooms.find((r: { id: string }) => r.id === 'bedroom')).toMatchObject({
+      id: 'bedroom',
+      wallpaper: 'rose_hearts',
+      floor: 'rose_carpet',
+    });
   });
 });
 
