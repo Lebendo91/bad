@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { localHour } from '../src/lib/clock.ts';
 import { advance, interrupt, MAX_DETAILED_CATCHUP_MS, snapshot } from '../src/simulation/SimulationEngine.ts';
 import type { SimEvent } from '../src/simulation/types.ts';
-import { makeState, T0 } from './support/fixtures.ts';
+import { makeState, T0, TRAITS_BALANCED } from './support/fixtures.ts';
 
 const HOUR = 3_600_000;
 const completed = (events: SimEvent[]) => events.filter((e) => e.type === 'activity_completed');
@@ -106,5 +106,17 @@ describe('SimulationEngine', () => {
     const tokyo = advance(makeState({ timezone: 'Asia/Tokyo' }), Date.parse('2026-06-02T18:30:00Z')).state; // 3h30 à Tokyo
     expect(localHour(Date.parse('2026-06-02T18:30:00Z'), 'Asia/Tokyo')).toBeCloseTo(3.5);
     expect(tokyo.activity.kind).toBe('sleep');
+  });
+});
+
+describe('Cohérence des siestes', () => {
+  it("ne fait pas la sieste avec une énergie élevée, même avec un tempérament calme", () => {
+    const calm = { ...TRAITS_BALANCED, energy: 0.05 };
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = makeState({ seed, traits: calm, baselineTraits: calm, needs: { hunger: 85, thirst: 85, energy: 90, fun: 70, social: 60 } });
+      const { events } = advance(state, T0 + 1);
+      const started = events.find((e) => e.type === 'activity_started');
+      expect(started?.type === 'activity_started' && started.activity.kind).not.toBe('nap');
+    }
   });
 });

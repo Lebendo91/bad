@@ -99,6 +99,8 @@ export function buildCandidates(state: SimState, at: number, rng: SeededRandom):
     // La nuit, seul le sommeil a du sens (sauf observer les étoiles pour les grands curieux).
     if (sleepTime && def.kind !== 'sleep' && !(def.kind === 'stargaze' && state.traits.curiosity > 0.7 && hour < 23.5 && hour > 12)) continue;
     if (!sleepTime && def.kind === 'sleep' && state.needs.energy > 12) continue;
+    // Une sieste n'a de sens que si l'on est un peu fatigué (sinon un tempérament calme ferait la sieste au réveil).
+    if (def.kind === 'nap' && state.needs.energy > 65 && state.emotions.fatigue < 0.45) continue;
     if (def.forbiddenPhases.includes(phase) && !(def.kind === 'nap' && state.needs.energy < 20)) continue;
 
     const targets = targetsFor(state, def, rng);
