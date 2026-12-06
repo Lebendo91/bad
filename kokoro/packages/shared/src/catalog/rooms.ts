@@ -118,6 +118,15 @@ export const ROOMS: Record<RoomId, RoomDef> = {
 
 export const ROOM_LIST: RoomDef[] = Object.values(ROOMS).sort((a, b) => a.order - b.order);
 
+/** Complément de lieu pour la narration (« Mochi lit au salon »). */
+export const ROOM_IN: Record<RoomId, string> = {
+  atelier: "dans l'atelier",
+  bedroom: 'dans la chambre',
+  living: 'au salon',
+  kitchen: 'dans la cuisine',
+  garden: 'au jardin',
+};
+
 export const WALLPAPERS: Record<
   string,
   { name: string; base: string; accent: string; pattern: 'dots' | 'stripes' | 'tiles' | 'plain' | 'hearts' | 'sky' | 'wash' }

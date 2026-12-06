@@ -8,6 +8,12 @@ import { parse } from '../errors.ts';
 import { requireUser } from '../session.ts';
 
 const FeedQuery = z.object({ after: z.iso.datetime().optional() });
+const PageQuery = z
+  .object({
+    before: z.iso.datetime().optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
 const ReadBody = z.object({ ids: z.array(z.string().min(1).max(64)).max(100).optional() }).strict();
 
 const toNotificationView = (n: Notification): NotificationView => ({
@@ -44,6 +50,24 @@ export async function lifeRoutes(app: FastifyInstance, ctx: AppContext): Promise
       ctx.db.notification.count({ where: { userId: user.id, readAt: null } }),
     ]);
     return { messages: messages.map(toMessageView), notifications: notifications.map(toNotificationView), unreadNotifications };
+  });
+
+  /** Journal de vie : narration des événements notables, du plus récent au plus ancien. */
+  app.get('/api/journal', async (request) => {
+    const user = requireUser(request);
+    const { before, limit } = parse(PageQuery, request.query);
+    const id = await ctx.characters.findIdForUser(user.id);
+    if (!id) return { entries: [] };
+    return { entries: await ctx.journal.journal(id, { before: before ? new Date(before) : undefined, limit }) };
+  });
+
+  /** Galerie des créations du personnage. */
+  app.get('/api/artworks', async (request) => {
+    const user = requireUser(request);
+    const { before, limit } = parse(PageQuery, request.query);
+    const id = await ctx.characters.findIdForUser(user.id);
+    if (!id) return { artworks: [] };
+    return { artworks: await ctx.journal.artworks(id, { before: before ? new Date(before) : undefined, limit }) };
   });
 
   app.post('/api/notifications/read', async (request) => {

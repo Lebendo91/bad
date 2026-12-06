@@ -10,6 +10,7 @@ import { AuthService } from './services/AuthService.ts';
 import { CharacterService } from './services/CharacterService.ts';
 import { CharacterStore } from './services/CharacterStore.ts';
 import { InteractionService } from './services/InteractionService.ts';
+import { JournalService } from './services/JournalService.ts';
 import { PresenceTracker } from './services/PresenceTracker.ts';
 import { SpontaneousService } from './services/SpontaneousService.ts';
 import { VisitService } from './services/VisitService.ts';
@@ -34,6 +35,7 @@ export interface AppContext {
   characters: CharacterService;
   world: WorldService;
   interactions: InteractionService;
+  journal: JournalService;
   conversation: ConversationEngine;
   presence: PresenceTracker;
   visits: VisitService;
@@ -62,6 +64,7 @@ export function createContext(input: {
     characters,
     world: new WorldService(input.db, characters),
     interactions: new InteractionService(input.db, characters, memory),
+    journal: new JournalService(input.db),
     conversation,
     presence,
     visits: new VisitService(input.db, input.clock, characters, conversation, memory, logger),
