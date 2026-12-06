@@ -161,6 +161,19 @@ func stop() -> void:
 	_cancel_path("interrompu")
 
 
+## Place Lumi immédiatement (réveil, tests) ; heading en radians (NAN : inchangé).
+func teleport(p: Vector3, heading := NAN) -> void:
+	_cancel_path("interrompu")
+	global_position = p
+	velocity = Vector3.ZERO
+	_hv = Vector3.ZERO
+	_safe_point = p
+	if not is_nan(heading):
+		_heading = wrapf(heading, -PI, PI)
+		_heading_target = _heading
+		rotation.y = _heading
+
+
 func face_toward(p: Vector3) -> void:
 	var d := p - global_position
 	if Vector2(d.x, d.z).length() > 1e-3:
@@ -447,6 +460,8 @@ func perform(verb: String, target: WorldEntity, params := {}) -> Dictionary:
 		return _fail("pas de monde")
 	if _acting:
 		return _fail("occupé")
+	if target == null and verb in ["sniff", "touch", "push", "pick_up", "eat", "shake", "sit_on", "jump_into"]:
+		return _fail("pas de cible")
 	if target != null:
 		if not target.present:
 			return _fail("absent")
@@ -457,7 +472,7 @@ func perform(verb: String, target: WorldEntity, params := {}) -> Dictionary:
 	var contact := float(spec[1])
 	_acting = true
 	_cancel_path("interrompu")
-	if _pose in ["lie", "sleep"] or (_pose in ["sit", "sit_on"] and not verb in ["look", "sniff", "eat", "touch"]):
+	if _pose in ["lie", "sleep"] or (_pose in ["sit", "sit_on"] and not (verb in ["look", "sniff", "eat", "touch"])):
 		_stand_for_move()
 		await _wait(_pose_lock)
 		_pose_lock = 0.0

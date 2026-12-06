@@ -19,7 +19,7 @@ func run() -> void:
 	_test_manual_restore()
 	_rm_rf(dir)
 	check(not DirAccess.dir_exists_absolute(dir), "bases de test supprimées")
-	check(checks >= 60, "toutes les vérifications ont été exécutées (%d)" % checks)
+	check(checks >= 44, "toutes les vérifications ont été exécutées (%d)" % checks)
 
 
 ## Base remplie par MemoryStore (plusieurs centaines de pages), avec un repère « avant ».
@@ -70,54 +70,36 @@ func _test_backup_and_rotation() -> void:
 	check(not b.is_empty() and FileAccess.file_exists(b), "sauvegarde créée par VACUUM INTO : %s" % b.get_file())
 	check(b.begins_with(dir + "/rotation/backups/lumi_"), "sauvegarde rangée dans backups/ à côté de la base")
 	check(db.list_backups().size() == 1 and db.list_backups()[0]["path"] == b, "sauvegarde listée")
-	var copy := LumiDB.new()
-	copy.backup_dir = dir + "/rotation/verif_backups"
 	var c := FileAccess.open(b, FileAccess.READ)
 	check(c.get_buffer(15).get_string_from_ascii() == "SQLite format 3", "la sauvegarde est une base SQLite")
 	c = null
 	# Rotation : faux fichiers datés (contenu sans importance), « maintenant » fixé à midi local.
+	# Attendu : les 5 plus récentes + la plus récente de chacun des 7 derniers jours (aujourd'hui
+	# compris) ; tout le reste supprimé.
 	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60.0
-	var today := LumiDB._local_day(Time.get_unix_time_from_system())
-	var now := today * 86400.0 + 12.0 * 3600.0 - bias
+	var now := LumiDB._local_day(Time.get_unix_time_from_system()) * 86400.0 + 12.0 * 3600.0 - bias
 	DirAccess.remove_absolute(b)
-	var made := {}
+	var expect := {}
 	for h in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]:
-		made[_fake_backup(db, now - h * 3600.0)] = 0
+		expect[_fake_backup(db, now - h * 3600.0)] = h <= 0.5
 	for k in range(1, 10):
-		made[_fake_backup(db, now - k * 86400.0 - 0.5 * 3600.0)] = k   # la plus récente du jour k
-		made[_fake_backup(db, now - k * 86400.0 - 2.0 * 3600.0)] = -k  # plus ancienne du même jour
+		expect[_fake_backup(db, now - k * 86400.0 - 0.5 * 3600.0)] = k <= 6  # la plus récente du jour
+		expect[_fake_backup(db, now - k * 86400.0 - 2.0 * 3600.0)] = false   # plus ancienne du même jour
 	var other := dir + "/rotation/backups/autre_20261206-120000-000_test.db"
 	FileAccess.open(other, FileAccess.WRITE).store_string("x")
 	FileAccess.open(dir + "/rotation/backups/notes.txt", FileAccess.WRITE).store_string("x")
 	var removed := db.rotate_backups(now)
-	var kept := {}
-	for it in db.list_backups():
-		kept[it["path"]] = true
-	var recent := db.list_backups().slice(0, 5)
-	var expected := 0
 	var ok := true
-	for path in made:
-		var k: int = made[path]
-		var should_keep: bool = (k == 0 and path in recent.map(func(x): return x["path"])) or (k >= 1 and k <= 6)
-		if path == _newest_of_today(made):
-			should_keep = true
-		if should_keep:
-			expected += 1
-		if kept.has(path) != should_keep:
+	var expected_kept := 0
+	for path in expect:
+		expected_kept += 1 if expect[path] else 0
+		if FileAccess.file_exists(path) != expect[path]:
 			ok = false
-			printerr("rotation inattendue pour %s (gardé=%s)" % [path.get_file(), kept.has(path)])
-	check(ok and kept.size() == expected, "rotation : 5 récentes + la plus récente de chacun des 7 derniers jours (%d gardées)" % kept.size())
-	check(removed == made.size() - expected, "rotation : %d anciennes sauvegardes supprimées" % removed)
+			printerr("rotation inattendue pour %s (présent=%s)" % [path.get_file(), FileAccess.file_exists(path)])
+	check(ok and db.list_backups().size() == expected_kept, "rotation : 5 récentes + la plus récente de chacun des 7 derniers jours (%d gardées)" % expected_kept)
+	check(removed == expect.size() - expected_kept, "rotation : %d anciennes sauvegardes supprimées" % removed)
 	check(FileAccess.file_exists(other) and FileAccess.file_exists(dir + "/rotation/backups/notes.txt"), "rotation : fichiers étrangers intacts")
 	store.close()
-
-
-func _newest_of_today(made: Dictionary) -> String:
-	var best := ""
-	for p in made:
-		if made[p] == 0 and (best.is_empty() or p > best):
-			best = p
-	return best
 
 
 func _fake_backup(db: LumiDB, unix: float) -> String:

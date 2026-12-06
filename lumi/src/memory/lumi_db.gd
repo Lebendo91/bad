@@ -88,7 +88,7 @@ func open(p_path: String = DEFAULT_PATH) -> bool:
 		if not _recover("ouverture impossible : %s" % last_error) or not _open_and_configure():
 			return _refuse("impossible d'ouvrir la base %s" % path)
 	if check_integrity_on_open and not integrity_ok():
-		var report := "; ".join(last_integrity_report)
+		var report := "; ".join(last_integrity_report).replace("\n", " ")
 		_close_raw()
 		if not _recover("contrôle d'intégrité en échec : %s" % report.left(300)) or not _open_and_configure():
 			return _refuse("impossible d'ouvrir la base restaurée %s" % path)

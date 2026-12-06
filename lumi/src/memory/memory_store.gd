@@ -237,20 +237,11 @@ func flush() -> bool:
 	_since_flush = 0.0
 	if _queue.is_empty():
 		return true
-	if not is_open() or not db.begin():
+	if not is_open():
 		return false
 	var t0 := Time.get_ticks_usec()
-	var failed := 0
-	for op in _queue:
-		var ok: bool
-		if op.has("table"):
-			var built := _build_upsert(op["table"], op["key_col"], op["fields"], op["update"])
-			ok = db.exec(built[0], built[1])
-		else:
-			ok = db.exec(op["sql"], op["params"])
-		if not ok:
-			failed += 1
-	if not db.commit():
+	var failed := MemoryStore._write_ops(db, _queue)
+	if failed < 0:
 		_log("error", "vidage de la file en échec : %d écriture(s) gardée(s) pour un nouvel essai" % _queue.size())
 		return false
 	var n := _queue.size()
@@ -263,10 +254,29 @@ func flush() -> bool:
 	return failed == 0
 
 
+## Écrit les opérations en une transaction. Renvoie le nombre d'écritures rejetées, ou −1 si la
+## transaction n'a pas pu être ouverte ou validée (rien n'est alors écrit). Statique : utilisable
+## pendant la libération de l'objet, où les méthodes de self ne sont plus appelables.
+static func _write_ops(p_db: LumiDB, ops: Array) -> int:
+	if not p_db.begin():
+		return -1
+	var failed := 0
+	for op in ops:
+		var ok: bool
+		if op.has("table"):
+			var built := MemoryStore._build_upsert(op["table"], op["key_col"], op["fields"], op["update"])
+			ok = p_db.exec(built[0], built[1])
+		else:
+			ok = p_db.exec(op["sql"], op["params"])
+		if not ok:
+			failed += 1
+	return failed if p_db.commit() else -1
+
+
 func _notification(what: int) -> void:
 	# Filet de sécurité : ne pas perdre la file si l'objet est libéré sans close().
-	if what == NOTIFICATION_PREDELETE and not _queue.is_empty() and is_open():
-		flush()
+	if what == NOTIFICATION_PREDELETE and not _queue.is_empty() and db != null and db.is_open():
+		MemoryStore._write_ops(db, _queue)
 
 
 # ---------------------------------------------------------------------------

@@ -42,9 +42,12 @@ const _ALIASES := {
 	"repas": KIND_FOOD, "manger": KIND_FOOD, "food": KIND_FOOD, "eat": KIND_FOOD,
 	"resume": KIND_SUMMARY, "résumé": KIND_SUMMARY, "summary": KIND_SUMMARY,
 }
+## Types repris en détail par le résumé du jour (les autres n'y apportent que leur première ligne).
+const _SUMMARY_MAIN_KINDS := [KIND_DISCOVERY, KIND_LEARNED, KIND_SKILL, KIND_PLAY, KIND_EMOTION, KIND_OWNER]
 ## Premiers mots qui peuvent perdre leur majuscule en milieu de phrase.
 const _DECAP_WORDS := ["je ", "j'", "j’", "il ", "elle ", "on ", "nous ", "le ", "la ", "les ", "l'", "l’",
-	"un ", "une ", "des ", "mon ", "ma ", "mes ", "ce ", "cet ", "cette ", "ces ", "c'", "c’", "a ", "en ", "au ", "aux "]
+	"un ", "une ", "des ", "mon ", "ma ", "mes ", "ce ", "cet ", "cette ", "ces ", "c'", "c’", "a ", "en ", "au ", "aux ",
+	"tu ", "t'", "t’", "vous ", "ton ", "ta ", "tes "]
 
 var store: MemoryStore
 ## Quand vrai (simulation hors ligne), toutes les entrées sont marquées « simulées ».
@@ -175,19 +178,26 @@ func compose_day_summary(day: int) -> String:
 	var play: Array = by_kind.get(KIND_PLAY, [])
 	if not play.is_empty():
 		sentences.append(play[0])
+	# Humeur et temps passé avec toi concluent le résumé : leur place est réservée.
+	var tail := PackedStringArray()
 	var mood := _mood_sentence(by_kind.get(KIND_EMOTION, []), episodes)
 	if not mood.is_empty():
-		sentences.append(mood)
+		tail.append(mood)
 	var owner := _owner_sentence(owner_seconds, owner_msgs, by_kind.get(KIND_OWNER, []))
 	if not owner.is_empty():
-		sentences.append(owner)
-	if sentences.is_empty():
-		for k in by_kind:
-			sentences.append(by_kind[k][0])
+		tail.append(owner)
+	var budget := MAX_SUMMARY_SENTENCES - tail.size()
+	if sentences.size() > budget:
+		sentences = sentences.slice(0, budget)
+	# Autres types (lieux, repos, repas…) : leur première ligne, dans l'ordre du jour, s'il reste de la place.
+	for k in by_kind:
+		if sentences.size() >= budget:
 			break
+		if not k in _SUMMARY_MAIN_KINDS:
+			sentences.append(by_kind[k][0])
+	sentences.append_array(tail)
 	if sentences.is_empty():
 		return ""
-	sentences = sentences.slice(0, MAX_SUMMARY_SENTENCES)
 	sentences[0] = "Aujourd'hui, " + _decap(sentences[0])
 	if simulated > 0 and simulated == total:
 		sentences.insert(0, "Pendant ton absence (journée simulée) :")

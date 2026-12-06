@@ -29,6 +29,7 @@ const ANGLES := [BASE_PITCH, BASE_YAW, BASE_ROLL, HIP_PITCH, HIP_YAW, HIP_ROLL, 
 	ARM_L_PITCH, ARM_L_YAW, ARM_L_ROLL, ARM_R_PITCH, ARM_R_YAW, ARM_R_ROLL, FOOT_L_PITCH, FOOT_R_PITCH]
 const NEUTRAL := {EYE_OPEN: 1.0, EYE_SIZE: 1.0, MOUTH_WIDTH: 1.0, MOUTH_CURVE: 0.3, BLUSH: 0.3,
 	ARM_L_ROLL: 0.16, ARM_R_ROLL: 0.16, ARM_L_PITCH: 0.06, ARM_R_PITCH: 0.06}
+const COMMITTED := ["spin"]   ## gestes jamais coupés par le suivant
 const GESTURES := {"wave": 1.6, "nod": 0.9, "shake_head": 1.0, "shrug": 1.1, "hop": 0.75, "stretch": 1.9,
 	"yawn": 2.0, "look_around": 2.4, "spin": 1.0, "surprise": 0.9, "happy_bounce": 1.3, "sad_slump": 1.8,
 	"shiver": 1.2, "sniff_air": 1.4, "point": 1.4, "clap": 1.3}
@@ -174,7 +175,8 @@ func play_action(verb: String, dur: float, point: Vector3, params := {}) -> void
 
 func _start(gname: String, dur: float, params: Dictionary) -> void:
 	for g in _gestures:
-		if not g.has("release"):
+		# Un tour sur soi-même va jusqu'au bout : l'interrompre ferait sauter l'orientation.
+		if not g.has("release") and not (str(g["name"]) in COMMITTED):
 			g["release"] = _t
 	_gestures.append({"name": gname, "t": 0.0, "dur": dur, "p": params})
 
@@ -332,9 +334,9 @@ func _layer_locomotion(dt: float) -> void:
 	_w_sneak = MathX.damp(_w_sneak, 1.0 if pace == "sneak" and spd > 0.05 else 0.0, 4.0, dt)
 	_w_wade = MathX.damp(_w_wade, clampf(water_depth / 0.18, 0.0, 1.0) * _w_move, 3.0, dt)
 	var turn_k := smoothstep(0.9, 2.5, absf(turn_rate)) * (1.0 - _w_move) * (1.0 if standing and on_floor else 0.0)
-	var stride := lerpf(0.3, 0.56, smoothstep(0.6, 2.4, spd))
+	var stride := lerpf(0.3, 0.46, smoothstep(0.6, 2.4, spd))
 	stride = lerpf(stride, 0.28, _w_sneak)
-	var freq := clampf(spd / stride, 0.0, 5.0)
+	var freq := clampf(spd / stride, 0.0, 6.0)
 	if turn_k > 0.01:
 		freq = maxf(freq, 2.2)
 	var prev := _phase
@@ -382,7 +384,7 @@ func _layer_locomotion(dt: float) -> void:
 	add[HIP_YAW] += -0.08 * cos(TAU * _phase) * w
 	add[HEAD_PITCH] += 0.035 * sin(TAU * 2.0 * _phase) * w
 	add[HEAD_ROLL] += -0.04 * sin(TAU * _phase) * w
-	var amp := (0.42 + 0.5 * _w_run) * (1.0 - 0.75 * _w_sneak)
+	var amp := (0.42 + 0.26 * _w_run) * (1.0 - 0.75 * _w_sneak)
 	add[ARM_R_PITCH] += amp * cos(TAU * _phase) * w
 	add[ARM_L_PITCH] += -amp * cos(TAU * _phase) * w
 
