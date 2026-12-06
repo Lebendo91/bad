@@ -18,6 +18,9 @@ export interface WindowSpec {
 export class RoomWindow {
   readonly view = new Container({ label: 'window' });
   private readonly skyLayer = new Container();
+  /** Ce qui est loin (astres, nuage, collines) : décalé pour la parallaxe, le ciel reste fixe. */
+  private readonly far = new Container();
+  private readonly hills = new Graphics();
   private readonly sky = new Graphics();
   private readonly sun = new Graphics();
   private readonly moon = new Graphics();
@@ -29,7 +32,22 @@ export class RoomWindow {
   constructor(private readonly spec: WindowSpec) {
     const { x, y, w, h } = spec;
     const mask = this.glass(new Graphics()).fill(0xffffff);
-    this.skyLayer.addChild(this.sky, this.stars, this.sun, this.moon, this.cloud, mask);
+    this.far.addChild(this.stars, this.sun, this.moon, this.cloud, this.hills);
+    this.skyLayer.addChild(this.sky, this.far, mask);
+    // Collines lointaines au bas de la fenêtre, plus larges que la vitre pour la parallaxe.
+    this.hills
+      .moveTo(x - 80, y + h + 10)
+      .quadraticCurveTo(x + w * 0.2, y + h * 0.72, x + w * 0.55, y + h * 0.86)
+      .quadraticCurveTo(x + w * 0.85, y + h * 0.7, x + w + 80, y + h * 0.84)
+      .lineTo(x + w + 80, y + h + 10)
+      .closePath()
+      .fill({ color: 0xc9e6bd, alpha: 0.9 });
+    this.hills
+      .moveTo(x - 80, y + h + 10)
+      .quadraticCurveTo(x + w * 0.4, y + h * 0.82, x + w + 80, y + h * 0.93)
+      .lineTo(x + w + 80, y + h + 10)
+      .closePath()
+      .fill({ color: 0xb7dcae, alpha: 0.95 });
     this.skyLayer.mask = mask;
 
     this.sun.circle(0, 0, 34).fill({ color: 0xfff6d6, alpha: 0.5 });
@@ -100,6 +118,10 @@ export class RoomWindow {
     this.moon.clear().circle(0, 0, 20).fill(0xfff6d6);
     this.moon.circle(9, -5, 17).fill(s.top);
     this.cloud.tint = s.darkness > 0.5 ? mix(s.top, 0xd8ccf0, 0.4) : 0xffffff;
+  }
+
+  setParallax(dx: number): void {
+    this.far.x = Math.max(-50, Math.min(50, dx));
   }
 
   update(t: number, reduced: boolean): void {

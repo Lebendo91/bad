@@ -7,6 +7,7 @@ import {
   EXPRESSIONS,
   type Expression,
   type HairStyle,
+  type OutfitStyle,
   ROOM_IDS,
   ROOM_THEME_OPTIONS,
   ROOMS,
@@ -27,7 +28,8 @@ import { mountShowcase, type ShowcaseView } from './showcase';
 const VIEWS = ['world', 'faces', 'hair', 'acc', 'anims', 'items'] as const;
 type View = (typeof VIEWS)[number];
 const HAIRS: HairStyle[] = ['bob', 'twintails', 'fluffy', 'spiky'];
-const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip'];
+const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip', 'witch_hat'];
+const OUTFITS: OutfitStyle[] = ['dress', 'witch', 'smock'];
 const REACTIONS: { label: string; animation: AnimationKey; expression: Expression }[] = [
   { label: 'Joie', animation: 'joy', expression: 'joyful' },
   { label: 'Surprise', animation: 'surprise', expression: 'surprised' },
@@ -84,6 +86,7 @@ function readState(): State {
       skinTone: color(q.get('skin'), DEFAULT_APPEARANCE.skinTone),
       outfitColor: color(q.get('outfit'), DEFAULT_APPEARANCE.outfitColor),
       accentColor: color(q.get('accent'), DEFAULT_APPEARANCE.accentColor),
+      outfitStyle: oneOf(OUTFITS, q.get('style'), DEFAULT_APPEARANCE.outfitStyle ?? 'dress'),
     },
     set: Math.max(0, Math.min(DECOR_SETS.length - 1, Number(q.get('set') ?? 0) || 0)),
     decor: q.get('decor') === '1',
@@ -106,6 +109,7 @@ function writeState(s: State): void {
   q.set('expr', s.expr);
   q.set('hair', s.appearance.hairStyle);
   q.set('acc', s.appearance.accessory);
+  if (s.appearance.outfitStyle) q.set('style', s.appearance.outfitStyle);
   const def = DEFAULT_APPEARANCE;
   if (s.appearance.hairColor !== def.hairColor) q.set('hairColor', s.appearance.hairColor.slice(1));
   if (s.appearance.eyeColor !== def.eyeColor) q.set('eyeColor', s.appearance.eyeColor.slice(1));

@@ -83,16 +83,23 @@ export const SUGGESTIONS: { kind: ActivityKind; label: string; icon: string }[] 
 const OBJECT_ONLY_PROPOSALS: { kind: ActivityKind; label: string; icon: string }[] = [
   { kind: 'relax', label: 'Se détendre', icon: '🛋️' },
   { kind: 'daydream', label: 'Rêvasser', icon: '💭' },
+  { kind: 'observe', label: 'Observer de près', icon: '🔍' },
   { kind: 'sleep', label: 'Aller dormir', icon: '😴' },
 ];
 
 export const proposalFor = (kind: ActivityKind): { kind: ActivityKind; label: string; icon: string } | undefined =>
   SUGGESTIONS.find((s) => s.kind === kind) ?? OBJECT_ONLY_PROPOSALS.find((s) => s.kind === kind);
 
-export const ROOM_ICONS: Record<RoomId, string> = { bedroom: '🛏️', living: '🛋️', kitchen: '🍳', garden: '🌷' };
+export const ROOM_ICONS: Record<RoomId, string> = { atelier: '🎨', bedroom: '🛏️', living: '🛋️', kitchen: '🍳', garden: '🌷' };
 
 /** Nom de la pièce avec son article (« depuis la cuisine »). */
-export const ROOM_WITH_ARTICLE: Record<RoomId, string> = { bedroom: 'la chambre', living: 'le salon', kitchen: 'la cuisine', garden: 'le jardin' };
+export const ROOM_WITH_ARTICLE: Record<RoomId, string> = {
+  atelier: "l'atelier",
+  bedroom: 'la chambre',
+  living: 'le salon',
+  kitchen: 'la cuisine',
+  garden: 'le jardin',
+};
 
 /** Pictogrammes des activités (résumé d'absence). */
 export const ACTIVITY_ICONS: Partial<Record<ActivityKind, string>> = {
@@ -111,4 +118,5 @@ export const ACTIVITY_ICONS: Partial<Record<ActivityKind, string>> = {
   cook: '🍳',
   explore: '🧭',
   daydream: '💭',
+  observe: '🔍',
 };

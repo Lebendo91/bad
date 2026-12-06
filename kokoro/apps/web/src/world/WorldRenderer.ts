@@ -1,10 +1,22 @@
-import { type AnimationKey, type CharacterView, type DayPhase, type Expression, ROOM_IDS, type RoomId, type RoomView, type WorldView } from '@kokoro/shared';
+import {
+  type AnimationKey,
+  type ArtworkSubject,
+  type CharacterView,
+  type DayPhase,
+  type Expression,
+  ROOM_IDS,
+  type RoomId,
+  type RoomView,
+  type WorldView,
+} from '@kokoro/shared';
 import { Application, Container, type FederatedPointerEvent, Rectangle, type Ticker } from 'pixi.js';
 import { A11yOverlay, type A11yTarget } from './a11y/A11yOverlay';
 import { CharacterActor, type ObjectLookup } from './character/CharacterActor';
 import { WORLD_H, WORLD_W } from './constants';
 import type { ItemView } from './items/ItemView';
+import type { ArtState } from './items/types';
 import { RoomScene } from './rooms/RoomScene';
+import { HandDrawnLook } from './style/HandDrawnLook';
 import { PHASE_HOUR } from './time/sky';
 import { clamp, damp } from './util/math';
 
@@ -50,6 +62,10 @@ export class WorldRenderer {
   private resizeObserver: ResizeObserver | null = null;
   private actor: CharacterActor | null = null;
   private world: WorldView | null = null;
+  private serverOffset = 0;
+  private look: HandDrawnLook | null = null;
+  private parallax = 0;
+  private drawingActivity: { objectId: string; subject: ArtworkSubject; seed: number; startedAt: number; endsAt: number } | null = null;
   private target: RoomId | 'follow' = 'follow';
   private viewed: RoomId = 'bedroom';
   private fade: Fade | null = null;
@@ -88,7 +104,22 @@ export class WorldRenderer {
     this.applyBackground();
   }
 
+  /** Créations et dessin en cours, pour le chevalet et la corde à dessins. */
+  private artState(nowMs: number): ArtState {
+    const artworks = this.world?.artworks ?? [];
+    const a = this.drawingActivity;
+    if (!a) return { drawing: null, artworks };
+    const span = Math.max(1, a.endsAt - a.startedAt);
+    const progress = Math.max(0, Math.min(1, (nowMs + this.serverOffset - a.startedAt) / span));
+    return { drawing: { objectId: a.objectId, subject: a.subject, seed: a.seed, progress }, artworks };
+  }
+
   setCharacter(character: CharacterView): void {
+    const server = Date.parse(character.serverTime);
+    if (Number.isFinite(server)) this.serverOffset = server - Date.now();
+    const act = character.activity;
+    this.drawingActivity =
+      act.creation && act.objectId ? { objectId: act.objectId, ...act.creation, startedAt: Date.parse(act.startedAt), endsAt: Date.parse(act.endsAt) } : null;
     if (!this.actor) {
       this.actor = new CharacterActor(
         character,
@@ -159,6 +190,8 @@ export class WorldRenderer {
     this.app.renderer?.off('resize', this.layout, this);
     this.actor?.destroy();
     this.actor = null;
+    this.look?.destroy();
+    this.look = null;
     for (const room of this.rooms.values()) room.destroy();
     this.rooms.clear();
     this.app.destroy({ removeView: true, releaseGlobalResources: true }, { children: true });
@@ -205,6 +238,7 @@ export class WorldRenderer {
     if (first) first.root.visible = true;
     this.applyClock('afternoon', PHASE_HOUR.afternoon);
     this.app.stage.addChild(this.camera);
+    this.look = new HandDrawnLook(this.app.stage, this.camera);
     this.setupPointer();
 
     this.app.renderer.on('resize', this.layout, this);
@@ -328,6 +362,7 @@ export class WorldRenderer {
     this.viewW = w;
     this.viewH = h;
     this.app.stage.hitArea = new Rectangle(0, 0, w, h);
+    this.look?.resize(w, h);
     if (this.portrait()) {
       this.scale = h / WORLD_H;
       this.offsetY = 0;
@@ -398,8 +433,17 @@ export class WorldRenderer {
       }
     }
 
+    const art = this.artState(nowMs);
+    // Parallaxe : le paysage des fenêtres suit à moitié la caméra et glisse un peu avec le personnage.
+    const camCenter = this.camX + this.visibleWorldWidth() / 2 - WORLD_W / 2;
+    const actorDrift = actor && actor.roomId === this.viewed ? (actor.x - WORLD_W / 2) * 0.04 : 0;
+    const target = this.reduced ? 0 : camCenter * 0.35 + actorDrift;
+    this.parallax = damp(this.parallax, target, 2.5, dt);
     for (const room of this.rooms.values()) {
-      if (room.root.visible) room.update(t, dt, this.reduced);
+      if (room.root.visible) {
+        room.setParallax(this.parallax);
+        room.update(t, dt, this.reduced, art);
+      }
     }
     this.updateCamera(dt);
     this.syncA11y();

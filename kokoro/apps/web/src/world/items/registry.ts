@@ -1,5 +1,6 @@
 import { ITEMS } from '@kokoro/shared';
 import { hex } from '../util/color';
+import { artChair, artTable, artworkLine, bookshelf, easel, flowerVase, paintPots } from './atelier';
 import { cookbook, mangaVolume, pictureBook, sketchbook, starAtlas } from './books';
 import { catPoster, cloudRug, fairyLights, giftBox, goldfishBowl, moonClock, mushroomLamp } from './decor';
 import { bubbleTea, onigiri, strawberryCake, teaSet } from './food';
@@ -13,6 +14,13 @@ import type { ItemArt, ItemDrawer } from './types';
  * un identifiant inconnu est dessiné comme un paquet cadeau.
  */
 export const ITEM_DRAWERS: Record<string, ItemDrawer> = {
+  easel,
+  art_table: artTable,
+  art_chair: artChair,
+  artwork_line: artworkLine,
+  paint_pots: paintPots,
+  flower_vase: flowerVase,
+  bookshelf,
   bed,
   sofa,
   fridge,

@@ -4,7 +4,7 @@ import { ITEM_BASE_Y, WALL_ITEM_Y, WORLD_W } from '../constants';
 import { damp } from '../util/math';
 import { glow } from '../util/shapes';
 import { drawItem } from './registry';
-import type { ItemArt, ItemEnv } from './types';
+import type { ArtState, ItemArt, ItemEnv } from './types';
 
 export interface ItemViewEvents {
   onTap(view: ItemView): void;
@@ -90,7 +90,9 @@ export class ItemView {
     this.art.body.visible = !inUse;
   }
 
-  update(t: number, dtSec: number, env: ItemEnv): void {
+  update(t: number, dtSec: number, base: Omit<ItemEnv, 'drawing'>, art: ArtState): void {
+    const drawing = art.drawing && art.drawing.objectId === this.object.id ? art.drawing : null;
+    const env: ItemEnv = { ...base, drawing, artworks: art.artworks };
     const target = this.hovered ? 1 : 0;
     this.hoverK = env.reduced ? target : damp(this.hoverK, target, 14, dtSec);
     this.halo.alpha = this.hoverK;

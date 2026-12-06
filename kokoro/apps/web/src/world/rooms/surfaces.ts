@@ -64,6 +64,32 @@ export function drawWallpaper(g: Graphics, key: string): void {
       g.fill({ color: 0xf8c9d8, alpha: 0.55 });
       break;
     }
+    case 'wash': {
+      // Lavis aquarelle : grandes taches pâles qui se chevauchent, bords adoucis par superposition.
+      const blot = (i: number) => {
+        const h = Math.sin(i * 12.9898) * 43758.5453;
+        return h - Math.floor(h);
+      };
+      for (let i = 0; i < 26; i++) {
+        const x = X0 + blot(i) * (X1 - X0);
+        const y = -260 + blot(i + 100) * (WALL_BOTTOM + 200);
+        const rx = 120 + blot(i + 200) * 180;
+        const ry = rx * (0.45 + blot(i + 300) * 0.35);
+        const c = i % 3 === 0 ? 0xf8dfe6 : i % 3 === 1 ? accent : 0xdcecf5;
+        for (const [k, a] of [
+          [1, 0.16],
+          [0.78, 0.14],
+          [0.55, 0.12],
+        ] as const)
+          g.ellipse(x, y, rx * k, ry * k).fill({ color: c, alpha: a });
+      }
+      // Bas du mur un peu plus soutenu, comme une couche de couleur posée à la brosse.
+      g.rect(X0, 430, X1 - X0, WALL_BOTTOM - 430).fill({ color: accent, alpha: 0.55 });
+      g.moveTo(X0, 432);
+      for (let x = X0; x < X1; x += 60) g.quadraticCurveTo(x + 30, 426 + (blot(x) - 0.5) * 8, x + 60, 432);
+      g.stroke(line(lighten(accent, 0.4), 3, 0.9));
+      break;
+    }
     case 'hearts': {
       const step = 84;
       for (let row = 0, y = BLEED_TOP + 30; y < WALL_BOTTOM - 20; y += step * 0.7, row++) {
@@ -101,7 +127,7 @@ export function drawFloor(g: Graphics, key: string): void {
   const { base, accent } = floorColors(key);
   const h = BLEED_BOTTOM - FLOOR_TOP;
   g.rect(X0, FLOOR_TOP, X1 - X0, h).fill(base);
-  if (key.startsWith('wood')) {
+  if (key.startsWith('wood') || key === 'painted_boards') {
     const plank = 36;
     for (let row = 0, y = FLOOR_TOP + plank; y < BLEED_BOTTOM; y += plank, row++) {
       g.moveTo(X0, y).lineTo(X1, y);
@@ -110,6 +136,19 @@ export function drawFloor(g: Graphics, key: string): void {
     g.stroke(line(accent, 2.4, 1));
     for (let y = FLOOR_TOP + plank + 3; y < BLEED_BOTTOM; y += plank) g.moveTo(X0, y).lineTo(X1, y);
     g.stroke(line(0xffffff, 1.4, 0.35));
+    if (key === 'painted_boards') {
+      // Taches de peinture tombées du pinceau (positions fixes, couleurs de la palette).
+      const colors = [0xf6b9c9, 0xa9cdeb, 0xfbe3a1, 0xbfe5d2, 0xd8ccf0];
+      for (let i = 0; i < 40; i++) {
+        const u = Math.sin(i * 78.233) * 43758.5453;
+        const v = Math.sin(i * 39.425) * 24634.6345;
+        const x = X0 + (u - Math.floor(u)) * (X1 - X0);
+        const y = FLOOR_TOP + 30 + (v - Math.floor(v)) * 300;
+        const r = 3 + (i % 4) * 2;
+        g.ellipse(x, y, r * 1.5, r * 0.7).fill({ color: colors[i % colors.length] ?? 0xf6b9c9, alpha: 0.75 });
+        if (i % 3 === 0) g.circle(x + r * 2.2, y - 2, r * 0.35).fill({ color: colors[i % colors.length] ?? 0xf6b9c9, alpha: 0.7 });
+      }
+    }
   } else if (key.startsWith('checker')) {
     const s = 64;
     const sh = 42;

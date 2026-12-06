@@ -92,9 +92,10 @@ export class ChibiRig implements CharacterRig {
 
     this.shadow.clear().ellipse(0, 0, 54, 10).fill({ color: INK, alpha: 0.13 });
     for (const leg of [this.legL, this.legR]) drawLeg(leg.limb.clear(), p);
-    drawTorso(this.torso.clear(), p);
+    const outfit = appearance.outfitStyle ?? 'dress';
+    drawTorso(this.torso.clear(), p, outfit);
     for (const arm of [this.armL, this.armR]) {
-      drawArm(arm.limb.clear(), p);
+      drawArm(arm.limb.clear(), p, outfit);
       if (arm.hand) drawHand(arm.hand.clear(), p);
     }
     drawSkull(this.skull.clear(), p);

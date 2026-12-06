@@ -1,5 +1,6 @@
 import type { Accessory } from '@kokoro/shared';
 import { Graphics } from 'pixi.js';
+import { deepen, mix } from '../util/color';
 import { flower, line, softStar } from '../util/shapes';
 import type { RigPalette } from './palette';
 
@@ -108,6 +109,56 @@ function starClip(): Graphics {
   return g;
 }
 
+/**
+ * Chapeau de sorcière : large bord ondulé, cône un peu mou dont la pointe retombe, ruban et
+ * petite breloque étoile. Teinte assortie à la tenue, en plus soutenu.
+ */
+function witchHat(p: RigPalette): Graphics {
+  const g = new Graphics();
+  const hat = mix(deepen(p.outfit, 0.22), 0x5d4a8a, 0.35);
+  const hatLine = mix(hat, 0x3e3058, 0.5);
+  const hatLight = mix(hat, 0xffffff, 0.22);
+  // Bord : ellipse aplatie, légèrement relevée à droite.
+  g.moveTo(-108, -46)
+    .bezierCurveTo(-96, -70, 80, -78, 112, -56)
+    .bezierCurveTo(118, -40, 70, -30, 0, -32)
+    .bezierCurveTo(-70, -32, -118, -34, -108, -46)
+    .closePath()
+    .fill(hat)
+    .stroke(line(hatLine, 3));
+  // Cône : base sur le bord, pointe qui retombe vers la droite.
+  g.moveTo(-56, -54)
+    .bezierCurveTo(-46, -100, -26, -150, 4, -182)
+    .bezierCurveTo(18, -198, 44, -200, 58, -186)
+    .quadraticCurveTo(64, -178, 56, -172)
+    .bezierCurveTo(42, -182, 30, -176, 28, -160)
+    .bezierCurveTo(30, -120, 44, -84, 58, -58)
+    .quadraticCurveTo(0, -46, -56, -54)
+    .closePath()
+    .fill(hat)
+    .stroke(line(hatLine, 3));
+  // Lumière douce sur le flanc gauche du cône.
+  g.moveTo(-40, -60)
+    .bezierCurveTo(-32, -100, -16, -140, 4, -168)
+    .stroke(line(hatLight, 5, 0.45));
+  // Ruban à la base du cône.
+  g.moveTo(-55, -60)
+    .quadraticCurveTo(0, -48, 57, -64)
+    .lineTo(54, -78)
+    .quadraticCurveTo(0, -62, -51, -74)
+    .closePath()
+    .fill(p.accent)
+    .stroke(line(p.accentLine, 2.2));
+  // Breloque étoile accrochée au ruban.
+  softStar(g, 30, -70, 9, 0.2).fill(0xffe08a).stroke(line(0xe0b04f, 2));
+  g.circle(27.5, -72.5, 1.8).fill({ color: 0xffffff, alpha: 0.85 });
+  // Petite pointe étoilée au bout du chapeau.
+  softStar(g, 60, -174, 6, -0.3).fill(0xfff1c2).stroke(line(0xe0b04f, 1.6));
+  g.position.set(0, -16);
+  g.rotation = 0.05;
+  return g;
+}
+
 export function buildAccessory(kind: Accessory, p: RigPalette): AccessoryParts {
   switch (kind) {
     case 'none':
@@ -122,5 +173,7 @@ export function buildAccessory(kind: Accessory, p: RigPalette): AccessoryParts {
       return { back: catEars(p), front: null };
     case 'star_clip':
       return { back: null, front: starClip() };
+    case 'witch_hat':
+      return { back: null, front: witchHat(p) };
   }
 }

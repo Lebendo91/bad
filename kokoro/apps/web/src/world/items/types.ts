@@ -1,4 +1,4 @@
-import type { ItemDef, SlotMount } from '@kokoro/shared';
+import type { ArtworkSubject, ArtworkView, ItemDef, SlotMount } from '@kokoro/shared';
 import type { Container } from 'pixi.js';
 
 export interface ItemEnv {
@@ -7,6 +7,24 @@ export interface ItemEnv {
   hour: number;
   /** Intensité des lumières décoratives, 0 le jour, 1 la nuit. */
   lights: number;
+  /** Dessin en cours sur cet objet (chevalet), avec son avancement 0..1 ; sinon null. */
+  drawing: { subject: ArtworkSubject; seed: number; progress: number } | null;
+  /** Dernières créations terminées, de la plus récente à la plus ancienne. */
+  artworks: readonly ArtworkView[];
+}
+
+/** Dessin en cours dans le monde, rattaché à l'objet utilisé. */
+export interface WorldDrawing {
+  objectId: string;
+  subject: ArtworkSubject;
+  seed: number;
+  progress: number;
+}
+
+/** Ce que les objets montrent des créations du personnage. */
+export interface ArtState {
+  drawing: WorldDrawing | null;
+  artworks: readonly ArtworkView[];
 }
 
 /**

@@ -311,9 +311,33 @@ const read: AnimationClip = {
     }),
 };
 
+/**
+ * Au chevalet, debout : la main droite tient le pinceau à hauteur de toile et trace de petites
+ * touches, la gauche reste repliée ; le regard va de la toile au modèle imaginaire.
+ */
+function paintAtEasel(t: number, ctx: ClipContext): Pose {
+  const s = ctx.reduced ? 0 : t;
+  // Petites touches régulières, avec un temps de recul toutes les 6 secondes.
+  const stepBack = !ctx.reduced && t % 6 > 5 ? 1 : 0;
+  return pose({
+    turn: 0.55,
+    armR: -1.25 + 0.16 * Math.sin(s * 7) - 0.25 * stepBack,
+    armStretchR: 0.88 + 0.06 * Math.cos(s * 9),
+    armL: 0.55,
+    armStretchL: 0.7,
+    lean: 0.05 - 0.05 * stepBack,
+    headTilt: 0.06 + 0.05 * stepBack,
+    lookX: 4,
+    lookY: -1 + 2 * stepBack,
+    breathe: 1 + 0.01 * osc(t, 3.2),
+    props: [{ key: 'brush', attach: 'handR', rot: -0.9 }],
+  });
+}
+
 const draw: AnimationClip = {
   key: 'draw',
   pose: (t, ctx) => {
+    if (ctx.itemId === 'easel') return paintAtEasel(t, ctx);
     const s = ctx.reduced ? 0 : t * 9;
     const tool = ctx.itemId === 'watercolor_set' ? 'brush' : 'pencil';
     return pose({
@@ -328,6 +352,31 @@ const draw: AnimationClip = {
         { key: 'sketchbook', attach: 'chest', x: -4, y: 4, rot: -0.1, phase: (t % 10) / 10 },
         { key: tool, attach: 'handR', rot: 0.55 },
       ],
+    });
+  },
+};
+
+/**
+ * Observer de près : mains dans le dos, buste penché vers l'objet, la tête qui s'incline d'un
+ * côté puis de l'autre ; de temps en temps, un petit hochement émerveillé.
+ */
+const observe: AnimationClip = {
+  key: 'observe',
+  pose: (t, ctx) => {
+    const a = amp(ctx, 1, 0.35);
+    const wonder = !ctx.reduced && t % 7 > 6.2;
+    return pose({
+      armL: -0.42,
+      armR: 0.42,
+      armStretchL: 0.82,
+      armStretchR: 0.82,
+      lean: 0.08 + 0.02 * osc(t, 4) * a,
+      headTilt: 0.12 * osc(t, 6.5) * a,
+      headY: 2 + (wonder ? -3 : 0),
+      lookX: 3 + osc(t, 6.5, 0.2) * a,
+      lookY: 1.5,
+      breathe: 1 + 0.012 * osc(t, 3.4),
+      effects: wonder ? ['sparkles'] : [],
     });
   },
 };
@@ -470,6 +519,7 @@ export const CLIPS: Record<AnimationKey, AnimationClip> = {
   drink,
   read,
   draw,
+  observe,
   play,
   sit,
   water,

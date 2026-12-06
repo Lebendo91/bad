@@ -4,7 +4,9 @@ import {
   type ActivityView,
   type AnimationKey,
   type Appearance,
+  type ArtworkView,
   type CharacterView,
+  creationFor,
   type DayPhase,
   EMOTION_KEYS,
   type Expression,
@@ -23,14 +25,16 @@ import {
   type WorldView,
 } from '@kokoro/shared';
 
+/** La petite sorcière de départ : cheveux bleus, tenue violette, chapeau pointu. */
 export const DEFAULT_APPEARANCE: Appearance = {
   hairStyle: 'bob',
-  hairColor: '#B9A5E3',
-  eyeColor: '#7A9BD6',
+  hairColor: '#8FB8E8',
+  eyeColor: '#7A6BC4',
   skinTone: '#FCE3D6',
-  outfitColor: '#F8C9D8',
-  accentColor: '#FFFBF6',
-  accessory: 'ribbon',
+  outfitColor: '#B9A0E0',
+  accentColor: '#F7D774',
+  accessory: 'witch_hat',
+  outfitStyle: 'witch',
 };
 
 /**
@@ -191,7 +195,12 @@ export function buildWorld(options: WorldOptions): { world: WorldView; rejected:
     const object: WorldObjectView = { id: `obj-${++n}-${itemId}`, itemId, roomId, slotId, usesLeft: item.uses, gifted: false };
     room.objects.push(object);
   }
-  return { world: { rooms }, rejected };
+  // Quelques créations pour la corde à dessins de l'atelier.
+  const artworks: ArtworkView[] = [0, 1, 2, 3].map((i) => {
+    const c = creationFor(4242, Date.UTC(2026, 11, 1 + i, 15));
+    return { id: `art-${i}`, ...c, itemId: 'easel', createdAt: new Date(Date.UTC(2026, 11, 1 + i, 16)).toISOString() };
+  });
+  return { world: { rooms, artworks }, rejected };
 }
 
 export interface CharacterOptions {
@@ -222,9 +231,11 @@ export function buildCharacter(o: CharacterOptions): CharacterView {
     objectId,
     x: o.travelTo?.x ?? p.x,
     animation: p.animation,
-    startedAt: iso(now),
-    endsAt: iso(now + 30 * 60_000),
+    // Un dessin commencé il y a 20 minutes : la toile est aux deux tiers.
+    startedAt: iso(p.kind === 'draw' ? now - 20 * 60_000 : now),
+    endsAt: iso(p.kind === 'draw' ? now + 10 * 60_000 : now + 30 * 60_000),
     travel: null,
+    creation: p.kind === 'draw' ? creationFor(4242, now - 20 * 60_000) : null,
   };
   if (p.travel && o.travelFrom) {
     const plan = planTravel(o.travelFrom.room, o.travelFrom.x, activity.roomId, activity.x, p.travel);

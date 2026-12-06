@@ -2,7 +2,7 @@ import { type DayPhase, ITEMS, ROOMS, type RoomId, type RoomSlot, type RoomView 
 import { Container, type FederatedPointerEvent, Graphics, Rectangle } from 'pixi.js';
 import { ITEM_BASE_Y, SLOT_BOX, WALL_ITEM_Y, WORLD_W } from '../constants';
 import { ItemView } from '../items/ItemView';
-import type { ItemEnv } from '../items/types';
+import type { ArtState, ItemEnv } from '../items/types';
 import { PHASE_HOUR, phaseMood } from '../time/sky';
 import { mix } from '../util/color';
 import { line } from '../util/shapes';
@@ -17,6 +17,8 @@ export interface RoomSceneEvents {
 }
 
 const WINDOWS: Partial<Record<RoomId, WindowSpec>> = {
+  // Grande verrière d'atelier, entre les deux petits cadres muraux.
+  atelier: { x: 930, y: 110, w: 220, h: 270, shape: 'arch', panes: 'grid', curtain: 0xd8ccf0, curtainStyle: 'tied' },
   bedroom: { x: 870, y: 130, w: 210, h: 240, shape: 'arch', panes: 'cross', curtain: 0xf8c9d8, curtainStyle: 'tied' },
   living: { x: 690, y: 150, w: 290, h: 210, shape: 'rect', panes: 'grid', curtain: 0xf9c6a8, curtainStyle: 'valance' },
   kitchen: { x: 930, y: 150, w: 210, h: 200, shape: 'round', panes: 'cross', curtain: 0xf4b6c2, curtainStyle: 'cafe' },
@@ -167,17 +169,22 @@ export class RoomScene {
     }
   }
 
+  /** Décalage du paysage lointain (fenêtres), en unités du monde. */
+  setParallax(dx: number): void {
+    this.window?.setParallax(dx);
+  }
+
   setDecor(enabled: boolean, slots: string[] | undefined): void {
     this.decorEnabled = enabled;
     this.highlight = slots ? new Set(slots) : null;
     this.buildMarkers();
   }
 
-  update(t: number, dtSec: number, reduced: boolean): void {
-    const env: ItemEnv = { reduced, hour: this.hour, lights: this.lightLevel };
+  update(t: number, dtSec: number, reduced: boolean, art: ArtState): void {
+    const env: Omit<ItemEnv, 'drawing'> = { reduced, hour: this.hour, lights: this.lightLevel, artworks: art.artworks };
     this.window?.update(t, reduced);
     this.garden?.update(t, reduced);
-    for (const item of this.items.values()) item.update(t, dtSec, env);
+    for (const item of this.items.values()) item.update(t, dtSec, env, art);
     if (this.decorEnabled) {
       const a = reduced ? 1 : 0.75 + 0.25 * Math.sin(t * 3);
       for (const m of this.markers) m.view.alpha = a;

@@ -16,6 +16,7 @@ const world: WorldView = {
       stored: [{ id: 'o-cake', itemId: 'strawberry_cake', roomId: 'living', usesLeft: 2, gifted: true }],
     },
   ],
+  artworks: [],
 };
 
 describe('freeSlotsFor', () => {

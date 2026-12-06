@@ -1,4 +1,15 @@
-import { type Accessory, type ActivityKind, ANIMATION_KEYS, type Appearance, EXPRESSIONS, type Expression, type HairStyle, ITEMS } from '@kokoro/shared';
+import {
+  type Accessory,
+  type ActivityKind,
+  ANIMATION_KEYS,
+  type Appearance,
+  type ArtworkView,
+  creationFor,
+  EXPRESSIONS,
+  type Expression,
+  type HairStyle,
+  ITEMS,
+} from '@kokoro/shared';
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { clipFor } from '../world/animations/clips';
 import { CharacterEffects } from '../world/effects/CharacterEffects';
@@ -15,7 +26,7 @@ interface Cell {
 }
 
 const HAIRS: HairStyle[] = ['bob', 'twintails', 'fluffy', 'spiky'];
-const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip'];
+const ACCESSORIES: Accessory[] = ['none', 'ribbon', 'beret', 'flower', 'cat_ears', 'star_clip', 'witch_hat'];
 const HAIR_COLORS: Record<HairStyle, string> = { bob: '#B9A5E3', twintails: '#F4B6C2', fluffy: '#F3D9A4', spiky: '#A9D6E5' };
 const HAIR_COLORS_ALT: Record<HairStyle, string> = { bob: '#A98B7A', twintails: '#C9E4F6', fluffy: '#F8C9D8', spiky: '#B9A5E3' };
 
@@ -24,7 +35,8 @@ const ANIM_CONTEXT: Record<string, { kind: ActivityKind | null; itemId: string |
   eat: { kind: 'eat', itemId: 'onigiri' },
   drink: { kind: 'drink', itemId: 'bubble_tea' },
   read: { kind: 'read', itemId: 'picture_book' },
-  draw: { kind: 'draw', itemId: 'sketchbook' },
+  draw: { kind: 'draw', itemId: 'easel' },
+  observe: { kind: 'observe', itemId: 'flower_vase' },
   play: { kind: 'play', itemId: 'ball' },
   sit: { kind: 'listen_music', itemId: 'radio' },
   water: { kind: 'water_plants', itemId: 'flower_bed' },
@@ -119,10 +131,20 @@ function itemCell(w: number, h: number, itemId: string, reduced: boolean): Cell 
   return {
     root,
     tick(t) {
-      art.update?.(t, { reduced, hour: 21, lights: 0.6 });
+      // Chevalet : un dessin qui se fait en boucle (12 s) ; corde : quatre créations d'exemple.
+      const progress = reduced ? 0.66 : (t % 12) / 12;
+      art.update?.(t, { reduced, hour: 21, lights: 0.6, drawing: { ...SAMPLE_CREATION, progress }, artworks: SAMPLE_ARTWORKS });
     },
   };
 }
+
+const SAMPLE_CREATION = creationFor(4242, Date.UTC(2026, 11, 6, 15));
+const SAMPLE_ARTWORKS: ArtworkView[] = [0, 1, 2, 3].map((i) => ({
+  id: `sample-${i}`,
+  ...creationFor(4242, Date.UTC(2026, 11, 1 + i, 15)),
+  itemId: 'easel',
+  createdAt: new Date(Date.UTC(2026, 11, 1 + i, 16)).toISOString(),
+}));
 
 /** Planches de contrôle visuel (visages, coiffures, accessoires, animations, objets). */
 export async function mountShowcase(
