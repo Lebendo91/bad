@@ -141,3 +141,48 @@ récentes, noms connus, connaissances par concept, nom du propriétaire, traits.
 
 Perception ≤ 1,5 ms par tick, décision ≤ 4 ms par tick (cache), aucune écriture SQLite
 par image (file de `MemoryStore`), entraînement hors du fil principal.
+
+## 9. Interfaces internes (fixées pour un développement en parallèle)
+
+```gdscript
+class_name Beliefs extends RefCounted          # ce que Lumi croit du monde
+var instances: Dictionary      # clé -> {key, concept_id, features: PackedFloat32Array, pos: Vector3,
+                               #   first_seen, last_seen, seen_count, visible: bool, conf, novelty,
+                               #   last_interaction, notes: Dictionary}
+var concepts: ConceptLearner
+var map: CognitiveMap
+var places: Array              # {id, name, pos: Vector3, kind, visits, valence}
+var focus_key := ""            # objet d'attention (tenu, regardé, manipulé récemment)
+func visible_instances() -> Array
+func known_instances(max_age_s := INF) -> Array
+func instance(key: String) -> Dictionary
+func add_event(type: String, key: String, pos: Vector3, salience: float, data := {}) -> void
+func recent_events(window_s: float) -> Array          # {t, type, key, pos, salience, data}
+func instances_of_concept(cid: int) -> Array
+func nearest_known(pos: Vector3, filter: Callable) -> Dictionary
+func add_place(name: String, kind: String, pos: Vector3) -> Dictionary
+func nearest_place(pos: Vector3, kind := "") -> Dictionary
+func set_focus(key: String) -> void
+func to_dict() -> Dictionary
+func from_dict(d: Dictionary) -> void
+
+class_name CognitiveMap extends RefCounted        # grille 1 m apprise
+func observe_cell(x: float, z: float, ground_class: int, height: float, water_depth: float) -> void
+func mark_blocked(pos: Vector3, reason: String) -> void
+func record_traversal(ground_class: int, speed_ratio: float) -> void   # vitesse obtenue / voulue
+func learned_speed(ground_class: int) -> float
+func plan(from: Vector3, to: Vector3) -> PackedVector3Array          # vide si impossible
+func frontiers(from: Vector3, max_n := 8) -> Array                    # Array[Vector3]
+func visit(pos: Vector3) -> void
+func known_fraction() -> float
+func to_dict() -> Dictionary
+func from_dict(d: Dictionary) -> void
+
+class_name Perception extends RefCounted
+func setup(world, creature, beliefs: Beliefs) -> void   # se connecte à Events.world_sound et aux signaux du corps
+func tick(dt: float) -> void                           # appelé à 5 Hz par Mind
+```
+
+La classe de sol perçue est la classe de couleur du sol vu (`world.ground_at`), ce qui
+revient à classer sa couleur : Lumi ne connaît ni son nom ni sa vitesse, qu'il apprend
+en marchant (`record_traversal`).
