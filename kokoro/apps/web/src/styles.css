@@ -51,6 +51,7 @@
   }
 }
 
+/* !important : la réduction des animations doit l'emporter sur tous les styles de composants. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
