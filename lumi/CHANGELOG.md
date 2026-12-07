@@ -3,6 +3,19 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.0] — 2026-12-07
+
+### Ajouté
+- **Compréhension par le modèle de langage** : les règles comprennent d'abord (instantané) ; sinon
+  le modèle local traduit la phrase en intention avec une sortie JSON imposée. Garde-fous : un nom
+  ou un objet n'est retenu que s'il figure dans la phrase ; délai de 8 s puis repli sur les règles.
+  Nouvelles demandes comprises : aller à un lieu, s'approcher d'un objet, sauter, manger.
+- **Parole qui grandit** : lexique (≈ 120 premiers mots, mots entendus deux fois, noms enseignés),
+  niveaux 0 (babil) à 4 (bavard), réponses contrôlées (longueur, mots connus), aussi sans modèle.
+  Niveau et nombre de mots visibles dans le carnet F1.
+- Outil `tools/eval_llm_nlu.gd` : sur Qwen2.5-1.5B, 39/42 phrases comprises (93 %), 2,2 s en
+  moyenne ; le 3B comprend aussi bien mais répond environ 1,7 fois plus lentement.
+
 ## [0.1.0] — 2026-12-07
 
 Première version complète de LUMI.

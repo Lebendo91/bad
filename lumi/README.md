@@ -8,7 +8,7 @@ mots, à partir de son état réel et de sa mémoire.
 
 Application de bureau pour **Windows** (cible : ordinateur portable à processeur Intel Core i5 de
 13e génération, 16 Go, graphique intégré Iris Xe), réalisée avec **Godot 4.7** ; elle fonctionne
-aussi sous Linux pour le développement. Version actuelle : **0.1.0** ([journal](CHANGELOG.md)).
+aussi sous Linux pour le développement. Version actuelle : **0.2.0** ([journal](CHANGELOG.md)).
 
 | Discussion | Carnet d'étude (F1) | La nuit |
 |---|---|---|
