@@ -195,7 +195,7 @@ func _stage(shot: String) -> void:
 			_frame(30.0, 10.0, 1.25)
 			await _wait(1.4)
 		"saut":
-			var pj: Dictionary = C.predict_jump(0.35, 0.75)
+			var pj: Dictionary = C.get_script().predict_jump(0.35, 0.75)
 			_frame(80.0, 6.0, 1.9, 0.4)
 			_cam["pos"] = _cam["pos"] + fwd * float(pj["apex_dist"])
 			_place_cam()

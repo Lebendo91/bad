@@ -27,6 +27,14 @@ func _ready() -> void:
 	world = load("res://src/world/world.gd").new()
 	add_child(world)
 	world.build(Config.QUALITY_PRESETS["medium"])
+	if world.day_night == null:
+		# Sans DayNight (pas encore écrit) : fond crème de la brume, comme le ciel de jour.
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.968, 0.945, 0.89)
+		var we := WorldEnvironment.new()
+		we.environment = env
+		add_child(we)
 	cam = Camera3D.new()
 	cam.fov = 50.0
 	cam.near = 0.1
@@ -55,7 +63,10 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	await paper.changed
+	# Garde-fou : ne jamais rester bloqué (xvfb, pilote logiciel).
+	get_tree().create_timer(240.0).timeout.connect(get_tree().quit.bind(1))
+	for i in 30:
+		await get_tree().process_frame
 	await _shoot_all("jour", 11.0)
 	if world.day_night != null and world.day_night.has_method("force_hours"):
 		await _shoot_all("nuit", 23.0)
