@@ -100,7 +100,7 @@ Tout modèle « instruct » GGUF avec un modèle de conversation intégré fonct
 qui « réfléchissent » à voix haute par défaut (balises `<think>`, ex. Qwen3 sans réglage) : la
 réflexion consomme `max_tokens` ; elle est retirée de l'affichage mais la réponse peut être vide.
 
-## 5. Performances attendues (estimations, à mesurer)
+## 5. Performances attendues (mesurées sur un processeur de serveur, à confirmer sur le PC cible)
 
 Sur un i5 de 13e génération, 16 Go, sans GPU dédié, `threads=4`, modèle 1.5B Q4_K_M :
 
@@ -290,6 +290,13 @@ observer cette fleur. », niveau 4 « Je suis en train d'observer une fleur. Ell
 je suis heureux. » Un modèle de cette taille invente parfois une petite action (« je me promène
 près de l'étang ») : le contrôle porte sur le vocabulaire et la longueur, pas sur la vérité de
 chaque phrase.
+
+Comparaison avec **Qwen2.5-3B-Instruct Q4_K_M**, même machine, même outil : précision identique
+(39/42, 93 %), 0 faux champ, 2 champs manquants, 1 réponse inexploitable ; latence de compréhension
+moyenne 3,7 s (max 8,0 s), réponses 4,3 à 7,6 s, soit environ 1,7 fois plus lent. Ses réponses aux
+bas niveaux sonnent plus « enfant » (niveau 1 : « Je regarde fleur. ») et collent mieux à l'état
+réel (« Je regarde une fleur près de l'étang. »). **Choix par défaut : le 1.5B** (même compréhension,
+réponses deux fois plus rapides) ; le 3B (`-Model medium`) si le PC le supporte sans gêner le jeu.
 
 Pendant les essais, une consigne sans exemples classait « tu veux bien venir près de moi ? » en
 question ; un schéma `anyOf` (une variante par catégorie) était mal traduit en grammaire (catégorie
