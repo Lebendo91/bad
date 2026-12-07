@@ -139,7 +139,11 @@ tests/run_tests.sh db         # seulement ceux dont le nom contient « db »
 - **Modèle de langage non essayé** dans l'environnement de préparation (aucun modèle installé) :
   temps et qualité des réponses non mesurés. Un petit modèle peut se tromper ou mal accorder ;
   Lumi ne lui confie que la formulation.
-- **La mémoire grossit sans limite** : les expériences ne sont jamais élaguées (CROISSANCE).
+- **La mémoire grossit sans limite** : rien n'est jamais élagué (1,1 Mo après 30 min de vie et
+  7 jours d'absence ; de l'ordre de 1 Mo par heure d'usage au rythme mesuré, extrapolation à confirmer).
+- **Petit à-coup à chaque sauvegarde** : la sauvegarde complète réécrit l'état de l'esprit (modèles
+  appris compris) sur le fil principal ; mesurée à 18 ms sur une base neuve et 45 à 70 ms après
+  30 min de vie, toutes les 2 min environ.
 - **Fermeture brutale** (plantage, fin de tâche) : les expériences et le journal sont écrits
   toutes les 5 s, mais l'état complet (pose, esprit, monde) peut revenir jusqu'à 120 s en arrière.
   Une coupure de courant peut perdre les toutes dernières écritures (SQLite en mode WAL,

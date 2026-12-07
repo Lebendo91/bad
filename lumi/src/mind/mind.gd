@@ -978,7 +978,9 @@ func start_jump(o: Option, key: String) -> String:
 	if f.size() >= Features.APPEARANCE_DIM:
 		guess = clampf(Features.denormalize_size(f[6]) * (0.45 if f[9] > 0.5 else 0.7), 0.1, 0.9)
 	var h_rel := semantic.top_height(beliefs.concepts.resolve(cid) if cid >= 0 else -1, guess)
-	var c := Vector2(dx, clampf(tp.y + h_rel - here.y, -0.5, 1.2))
+	# Contexte de JumpSkill : distance au bord proche (rayon estimé), pas au centre ; ainsi une
+	# politique apprise sur une souche vaut pour une pierre plate plus large.
+	var c := Vector2(maxf(dx - target_radius(key), 0.05), clampf(tp.y + h_rel - here.y, -0.5, 1.2))
 	var a := jump_skill.propose(c, rng)
 	var dir := Vector3(tp.x - here.x, 0.0, tp.z - here.z).normalized()
 	_pending_jump = {"opt": o, "c": c, "a": a, "key": key, "cid": cid, "tp": tp, "t": now()}

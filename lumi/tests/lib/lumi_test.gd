@@ -21,7 +21,20 @@ func _start() -> void:
 	await run()
 	var ms := Time.get_ticks_msec() - _t0
 	print("[test] %d vérifications, %d échecs (%d ms)" % [checks, failures, ms])
+	_silence_audio()
 	quit(1 if failures > 0 else 0)
+
+
+## Comme main.gd à la fermeture : un lecteur audio libéré en pleine lecture laisse son flux et sa
+## lecture au serveur audio (fuites ObjectDB). On arrête tout et on laisse le fil audio les relâcher.
+func _silence_audio() -> void:
+	root.process_mode = Node.PROCESS_MODE_DISABLED
+	var players: Array[Node] = root.find_children("*", "AudioStreamPlayer", true, false)
+	players.append_array(root.find_children("*", "AudioStreamPlayer3D", true, false))
+	for p in players:
+		p.stop()
+	if not players.is_empty():
+		OS.delay_msec(60)
 
 
 ## À redéfinir.
