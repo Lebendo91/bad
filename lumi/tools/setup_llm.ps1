@@ -24,6 +24,9 @@
 .PARAMETER LlamaTag
     Version de llama.cpp (par exemple b6550). Défaut : la dernière version publiée.
 
+.PARAMETER LlamaZip
+    Chemin d'une archive llama.cpp Windows CPU déjà téléchargée à la main (llama-bNNNN-bin-win-cpu-x64.zip) :
+    évite toute requête à l'API GitHub (utile si elle répond 403, limite de requêtes).
 .PARAMETER SkipServer
     N'installe pas llama-server.
 
@@ -44,6 +47,7 @@ param(
     [ValidateSet('small', 'medium')][string]$Model = 'small',
     [string]$Destination = '',
     [string]$LlamaTag = 'latest',
+    [string]$LlamaZip = '',
     [switch]$SkipServer,
     [switch]$SkipModel,
     [switch]$Force
@@ -202,40 +206,49 @@ function Install-Server {
     if ($arch -eq 'ARM64') { $patterns = @('bin-win-cpu-arm64\.zip$') }
     elseif ($arch -ne 'AMD64') { Stop-Setup "Windows 64 bits requis (processeur : $arch)." }
 
-    # La « dernière version » de GitHub peut ne pas contenir d'archive Windows (étiquette sans binaire) :
-    # on parcourt les versions récentes jusqu'à en trouver une qui en a une.
-    $release = $null
-    $asset = $null
-    if ($LlamaTag -ne 'latest') {
-        $api = "https://api.github.com/repos/$LlamaRepo/releases/tags/$LlamaTag"
-        try { $release = Get-Json $api } catch { Stop-Setup "impossible de lire la version $LlamaTag de llama.cpp ($api) : $($_.Exception.Message)" }
-        $asset = Find-WinAsset $release $patterns
-    } else {
-        $api = "https://api.github.com/repos/$LlamaRepo/releases?per_page=30"
-        try { $list = @(Get-Json $api) } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message)" }
-        foreach ($r in $list) {
-            if ([bool](Get-Prop $r 'draft')) { continue }
-            $found = Find-WinAsset $r $patterns
-            if ($null -ne $found) { $release = $r; $asset = $found; break }
-        }
-    }
-    $tag = [string](Get-Prop $release 'tag_name')
-    if ($null -eq $asset) { Stop-Setup "aucune archive Windows CPU trouvée dans les versions récentes de llama.cpp : essayez une version précise avec -LlamaTag (étiquette de la forme bNNNN, voir github.com/$LlamaRepo/releases)." }
-    $name = [string]$asset.name
-    $url = [string]$asset.browser_download_url
-    if (-not $url.StartsWith("https://github.com/$LlamaRepo/releases/download/")) { Stop-Setup "adresse de téléchargement inattendue : $url" }
-    $size = [int64]$asset.size
-    $sha = ''
-    if ([string](Get-Prop $asset 'digest') -match '^sha256:([0-9a-fA-F]{64})$') { $sha = $Matches[1] }
-    Write-Info "version $tag, archive $name ($(Format-Size $size))"
-    Assert-FreeSpace $Destination ($size * 4)
-
     $work = Join-Path $Destination 'runtime\.telechargement'
     New-Item -ItemType Directory -Force -Path $work | Out-Null
-    $zip = Join-Path $work $name
-    Save-Url $url "$zip.part"
-    Confirm-File "$zip.part" $size $sha
-    Move-Item -LiteralPath "$zip.part" -Destination $zip -Force
+    if ($LlamaZip -ne '') {
+        if (-not (Test-Path -LiteralPath $LlamaZip -PathType Leaf)) { Stop-Setup "archive introuvable : $LlamaZip" }
+        $zip = (Resolve-Path -LiteralPath $LlamaZip).Path
+        $name = Split-Path -Leaf $zip
+        $tag = 'archive fournie'
+        Write-Info "archive locale $name ($(Format-Size (Get-Item -LiteralPath $zip).Length))"
+    } else {
+        # La « dernière version » de GitHub peut ne pas contenir d'archive Windows (étiquette sans binaire) :
+        # on parcourt les versions récentes jusqu'à en trouver une qui en a une.
+        $release = $null
+        $asset = $null
+        if ($LlamaTag -ne 'latest') {
+            $api = "https://api.github.com/repos/$LlamaRepo/releases/tags/$LlamaTag"
+            try { $release = Get-Json $api } catch { Stop-Setup "impossible de lire la version $LlamaTag de llama.cpp ($api) : $($_.Exception.Message)" }
+            $asset = Find-WinAsset $release $patterns
+        } else {
+            $api = "https://api.github.com/repos/$LlamaRepo/releases?per_page=30"
+            try { $list = @(Get-Json $api) } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message). Si c'est une erreur 403 (limite de requêtes de GitHub), attendez une heure, ou téléchargez à la main l'archive « llama-bNNNN-bin-win-cpu-x64.zip » depuis github.com/$LlamaRepo/releases puis relancez avec -LlamaZip <chemin du zip>." }
+            foreach ($r in $list) {
+                if ([bool](Get-Prop $r 'draft')) { continue }
+                $found = Find-WinAsset $r $patterns
+                if ($null -ne $found) { $release = $r; $asset = $found; break }
+            }
+        }
+        $tag = [string](Get-Prop $release 'tag_name')
+        if ($null -eq $asset) { Stop-Setup "aucune archive Windows CPU trouvée dans les versions récentes de llama.cpp : essayez une version précise avec -LlamaTag (étiquette de la forme bNNNN, voir github.com/$LlamaRepo/releases)." }
+        $name = [string]$asset.name
+        $url = [string]$asset.browser_download_url
+        if (-not $url.StartsWith("https://github.com/$LlamaRepo/releases/download/")) { Stop-Setup "adresse de téléchargement inattendue : $url" }
+        $size = [int64]$asset.size
+        $sha = ''
+        if ([string](Get-Prop $asset 'digest') -match '^sha256:([0-9a-fA-F]{64})$') { $sha = $Matches[1] }
+        Write-Info "version $tag, archive $name ($(Format-Size $size))"
+        Assert-FreeSpace $Destination ($size * 4)
+
+        $zip = Join-Path $work $name
+        Save-Url $url "$zip.part"
+        Confirm-File "$zip.part" $size $sha
+        Move-Item -LiteralPath "$zip.part" -Destination $zip -Force
+
+    }
 
     $extract = Join-Path $work 'extrait'
     if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
@@ -250,7 +263,7 @@ function Install-Server {
     Get-ChildItem -LiteralPath $found.DirectoryName -File -Filter '*.dll' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Force }
     Set-Content -LiteralPath (Join-Path $target 'VERSION.txt') -Value "llama.cpp $tag ($name), installé par tools\setup_llm.ps1" -Encoding UTF8
     Remove-Item -LiteralPath $extract -Recurse -Force
-    Remove-Item -LiteralPath $zip -Force
+    if ($LlamaZip -eq '') { Remove-Item -LiteralPath $zip -Force }
 
     $r = Invoke-Native $exe @('--version')
     if ($r.Code -eq -1073741515) {
