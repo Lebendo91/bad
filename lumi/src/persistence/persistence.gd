@@ -19,6 +19,10 @@ const SNAP_WORLD := "world"
 const SNAP_CREATURE := "creature"
 const SNAP_MIND := "mind"           ## même nom que Mind.SNAPSHOT_NAME (l'esprit s'y recharge seul)
 const SNAP_CLOCK := "clock"
+const SNAP_MIND_BELIEFS := "mind_beliefs"   ## même nom que Mind.BELIEFS_SNAPSHOT
+## Les croyances (≈ 200 Ko de JSON) ne sont écrites qu'à une sauvegarde complète : fermeture,
+## événement marquant, et une sauvegarde automatique sur FULL_EVERY. Les autres restent légères.
+const FULL_EVERY := 5
 const META_LAST_UNIX := "last_real_unix"
 const META_SAVE_COUNT := "save_count"
 const META_VERSION := "save_version"
@@ -41,6 +45,7 @@ var first_launch := false
 var info := {}                      ## bilan du chargement (voir restore())
 var offline := {}                   ## résultat de la dernière simulation hors ligne
 var creature_pose := {}             ## {pos: Vector3, heading: float} sauvegardés ({} : aucun)
+var _beliefs_saved := false            ## vrai après la première écriture des croyances
 var mind_state := {}                ## état de l'esprit à appliquer (après la vie hors ligne)
 
 var _since_save := 0.0
@@ -92,6 +97,10 @@ func restore(p_world, now_unix: float = NAN) -> Dictionary:
 		world.from_save(world_d)
 	creature_pose = _decode_pose(store.load_snapshot(SNAP_CREATURE))
 	mind_state = store.load_snapshot(SNAP_MIND)
+	if not mind_state.is_empty() and not mind_state.has("beliefs"):
+		var bel := store.load_snapshot(SNAP_MIND_BELIEFS)
+		if not bel.is_empty():
+			mind_state["beliefs"] = bel
 	var clock := _autoload("SimClock")
 	if clock != null and not clock_d.is_empty():
 		clock.call("from_dict", clock_d)
@@ -177,7 +186,12 @@ func save_all(reason := "auto") -> bool:
 	var t0 := Time.get_ticks_usec()
 	store.flush()   # file des écritures fréquentes (sa propre transaction)
 	var world_d: Dictionary = world.to_save() if world != null and world.has_method("to_save") else {}
-	var mind_d: Dictionary = mind.to_save() if mind != null and is_instance_valid(mind) and mind.has_method("to_save") else {}
+	var full := reason != "auto" or (save_count + 1) % FULL_EVERY == 0 or not _beliefs_saved
+	var mind_d: Dictionary = {}
+	if mind != null and is_instance_valid(mind) and mind.has_method("to_save"):
+		mind_d = mind.call("to_save", full) if mind.get_method_argument_count("to_save") >= 1 else mind.call("to_save")
+	var beliefs_d: Dictionary = mind_d.get("beliefs", {})
+	mind_d.erase("beliefs")
 	var creature_d := _creature_state()
 	var clock := _autoload("SimClock")
 	var clock_d: Dictionary = clock.call("to_dict") if clock != null else {}
@@ -191,6 +205,8 @@ func save_all(reason := "auto") -> bool:
 			good = store.save_snapshot(SNAP_CREATURE, creature_d) and good
 		if not mind_d.is_empty():
 			good = store.save_snapshot(SNAP_MIND, mind_d) and good
+		if not beliefs_d.is_empty():
+			good = store.save_snapshot(SNAP_MIND_BELIEFS, beliefs_d) and good
 		if not clock_d.is_empty():
 			good = store.save_snapshot(SNAP_CLOCK, clock_d) and good
 		good = store.meta_set(META_LAST_UNIX, now_unix) and good
@@ -201,6 +217,8 @@ func save_all(reason := "auto") -> bool:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	if ok:
 		save_count = count
+		if not beliefs_d.is_empty():
+			_beliefs_saved = true
 		_since_save = 0.0
 		_event_pending = false
 	last_save_ok = ok
@@ -269,6 +287,22 @@ func _daily_backup(now_unix: float) -> void:
 		return
 	if store.db.backup("quotidienne") != "":
 		store.meta_set(META_DAILY, day)
+		_prune()
+
+
+## Élagage quotidien (après la copie de secours) : les souvenirs (épisodes, journal, concepts) sont
+## gardés ; seules les traces brutes vieillissent : expériences au-delà des KEEP_EXPERIENCES plus
+## récentes (le modèle d'effets garde son propre tampon), métriques de plus de KEEP_METRICS_DAYS.
+const KEEP_EXPERIENCES := 20000
+const KEEP_METRICS_DAYS := 60.0
+
+func _prune() -> void:
+	var n := store.prune_experiences(KEEP_EXPERIENCES)
+	var limit := MemoryStore.world_now() - KEEP_METRICS_DAYS * 86400.0
+	if store.db.exec("DELETE FROM metrics WHERE t < ?;", [limit]):
+		n += store.db.changes()
+	if n > 0:
+		_log("info", "élagage quotidien : %d lignes anciennes retirées" % n)
 
 
 func _emit_saved(ok: bool, ms: float) -> void:

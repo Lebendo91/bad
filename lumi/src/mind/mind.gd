@@ -20,6 +20,7 @@ signal moment(kind: String, text: String)
 const FORMAT := "lumi.mind"
 const VERSION := 1
 const SNAPSHOT_NAME := "mind"
+const BELIEFS_SNAPSHOT := "mind_beliefs"   ## croyances, sauvegardées à part (voir to_save)
 const PERCEPTION_DT := 0.2
 const AFFECT_DT := 0.2
 const DECISION_DT := 1.0
@@ -1318,7 +1319,9 @@ func get_snapshot() -> Dictionary:
 
 # --- Persistance ----------------------------------------------------------------------------------
 
-func to_save() -> Dictionary:
+## full = faux : sans les croyances (instances vues, carte, concepts), la partie la plus coûteuse ;
+## Persistence les range dans un instantané séparé (BELIEFS_SNAPSHOT), écrit moins souvent.
+func to_save(full := true) -> Dictionary:
 	var stack := decision.stack.duplicate(true)
 	if current != null and current.is_running() and current.resumable:
 		var d := current.describe()
@@ -1330,11 +1333,14 @@ func to_save() -> Dictionary:
 	var gender := {}
 	for k in _name_gender:
 		gender[str(k)] = _name_gender[k]
-	return {"format": FORMAT, "version": VERSION, "needs": needs.to_dict(), "emotions": emotions.to_dict(),
+	var d := {"format": FORMAT, "version": VERSION, "needs": needs.to_dict(), "emotions": emotions.to_dict(),
 		"personality": personality.to_dict(), "social": social.to_dict(), "rewards": rewards.to_dict(),
-		"semantic": semantic.to_dict(), "decision": dec, "beliefs": beliefs.to_dict(), "effects": effects.to_dict(true),
+		"semantic": semantic.to_dict(), "decision": dec, "effects": effects.to_dict(true),
 		"progress": progress.to_dict(), "jump": jump_skill.to_dict(), "container_full": container_full,
 		"firsts": _firsts.keys(), "gender": gender, "discoveries": _discoveries.duplicate(true)}
+	if full:
+		d["beliefs"] = beliefs.to_dict()
+	return d
 
 
 func from_save(d: Dictionary) -> bool:
@@ -1395,6 +1401,10 @@ func load_from_store() -> bool:
 	if store == null or not store.is_open():
 		return false
 	var d := store.load_snapshot(SNAPSHOT_NAME)
+	if not d.is_empty() and not d.has("beliefs"):
+		var b := store.load_snapshot(BELIEFS_SNAPSHOT)
+		if not b.is_empty():
+			d["beliefs"] = b
 	return not d.is_empty() and from_save(d)
 
 

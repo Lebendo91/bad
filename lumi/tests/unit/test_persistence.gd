@@ -122,10 +122,18 @@ func _test_round_trip() -> void:
 	var n_backups := backups.size()
 	p1.save_all("test")
 	check(store.db.list_backups().size() == n_backups, "une seule copie quotidienne par jour")
+	var n_inst := -1
+	if has_mind:
+		# Sauvegarde automatique légère : l'esprit sans ses croyances, rangées dans leur propre instantané.
+		check(p1.save_all("auto"), "sauvegarde automatique légère réussie")
+		var ms_light := store.load_snapshot("mind")
+		var bel := store.load_snapshot("mind_beliefs")
+		check(not ms_light.is_empty() and not ms_light.has("beliefs") and not bel.is_empty(), "croyances rangées à part (esprit léger : %d o)" % JSON.stringify(ms_light).length())
+		n_inst = m1.beliefs.instances.size()
 	var snap_states := _states(w1)
 	var last_unix := float(store.meta_get(Persistence.META_LAST_UNIX, 0.0))
 	var count := int(store.meta_get(Persistence.META_SAVE_COUNT, 0))
-	check(count == 2 and last_unix > 0.0, "méta : compteur de sauvegardes (%d) et dernier temps réel" % count)
+	check(count == (3 if has_mind else 2) and last_unix > 0.0, "méta : compteur de sauvegardes (%d) et dernier temps réel" % count)
 	_drop(m1)
 	_drop(p1)
 	_drop(w1)
@@ -159,6 +167,7 @@ func _test_round_trip() -> void:
 	var m2 = _new_mind(w2, c2, store)
 	if m2 != null:
 		check(str(m2.get_snapshot().get("owner_name", "")) == "Camille", "état de l'esprit restauré (prénom appris)")
+		check(m2.beliefs.instances.size() == n_inst, "croyances rechargées depuis leur instantané (%d objets)" % n_inst)
 	_drop(m2)
 	_drop(c2)
 	_drop(p2)

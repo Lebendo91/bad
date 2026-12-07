@@ -132,11 +132,23 @@ Dix `save_all` consécutives (une par image), durée mesurée par `Persistence.l
 | Relance de cette base, Xvfb | 435 Ko | 49,1 ms | 71,7 ms |
 | Après 7 jours d'absence, Xvfb | 435 Ko | 44,9 ms | 70,6 ms |
 
-La durée suit la taille de l'instantané de l'esprit, réécrit en entier à chaque sauvegarde (il
-contient les réseaux appris) ; celui du monde ne pèse que 15 Ko. La sauvegarde s'exécute sur le fil
-principal : toutes les 120 s (et sur moment marquant, 30 s au plus souvent), elle coûte donc 2 à 4
-images à 60 i/s. **C'est au-dessus du budget « écriture groupée < 10 ms »** (architecture §11) et
-de l'ordre de grandeur « ≈ 10 ms » cité dans `docs/persistence.md`, mesuré sur une base neuve.
+La durée suivait la taille de l'instantané de l'esprit, réécrit en entier à chaque sauvegarde sur
+le fil principal ; le profilage a montré que les **croyances** (objets vus, carte, concepts :
+≈ 200 Ko de JSON) en coûtaient l'essentiel (≈ 22 ms de conversion + autant de sérialisation).
+
+**Correctif (après ces mesures)** : les croyances sont rangées dans leur propre instantané
+(`mind_beliefs`), écrit seulement lors d'une sauvegarde complète (fermeture, moment marquant, et une
+sauvegarde automatique sur cinq, soit toutes les 10 min). Mesure après correctif, après 10 min de
+vie, sans fenêtre (Xeon 4 fils) :
+
+| Sauvegarde | Durée |
+|---|---|
+| automatique légère (4 sur 5, toutes les 120 s) | 9,2 à 9,5 ms |
+| complète (1 automatique sur 5, moment marquant, fermeture) | 33,8 à 37,7 ms |
+
+Le budget « écriture groupée < 10 ms » est donc tenu pour les sauvegardes courantes ; il reste un
+à-coup de 2 images environ toutes les 10 min et lors des moments marquants (au plus toutes les 30 s).
+Une fermeture brutale peut faire revenir les croyances jusqu'à 10 min en arrière (le reste : 120 s).
 Copie de secours quotidienne (`VACUUM INTO`) : 105 ms pour 272 Ko au premier lancement (création
 du dossier comprise), 4,3 à 4,7 ms pour 712 Ko ensuite.
 
@@ -196,7 +208,7 @@ grandeur de `docs/llm.md` §5 restent des estimations.
 | Perception + décision + carte | < 1,5 ms par image en moyenne | 0,13 ms par image à 60 i/s ; passages de 1 à 2,4 ms | tenu (pointes isolées à 16 ms) |
 | Apprentissage | fils de travail | entraînements en `WorkerThreadPool` | conforme |
 | LLM | 1,5–3 Go, 4 fils | — | non mesuré |
-| Base de données | quelques Mo après des semaines ; écriture groupée < 10 ms | 1,1 Mo après 30 min + 7 jours ; `save_all` 18 ms (base neuve) à 45–72 ms (après 30 min) | taille à suivre ; **sauvegarde au-dessus du budget** |
+| Base de données | quelques Mo après des semaines ; écriture groupée < 10 ms | 1,1 Mo après 30 min + 7 jours ; après correctif, `save_all` ≈ 9,5 ms (légère) et ≈ 35 ms (complète, toutes les 10 min) | tenu pour les sauvegardes courantes ; élagage quotidien ajouté |
 
 ## 12. Ce qui reste à mesurer sur le PC cible, et comment
 

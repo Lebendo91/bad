@@ -139,15 +139,19 @@ tests/run_tests.sh db         # seulement ceux dont le nom contient « db »
 - **Modèle de langage non essayé** dans l'environnement de préparation (aucun modèle installé) :
   temps et qualité des réponses non mesurés. Un petit modèle peut se tromper ou mal accorder ;
   Lumi ne lui confie que la formulation.
-- **La mémoire grossit sans limite** : rien n'est jamais élagué (1,1 Mo après 30 min de vie et
-  7 jours d'absence ; de l'ordre de 1 Mo par heure d'usage au rythme mesuré, extrapolation à confirmer).
-- **Petit à-coup à chaque sauvegarde** : la sauvegarde complète réécrit l'état de l'esprit (modèles
-  appris compris) sur le fil principal ; mesurée à 18 ms sur une base neuve et 45 à 70 ms après
-  30 min de vie, toutes les 2 min environ.
+- **Mémoire** : les souvenirs (épisodes, journal) ne sont jamais effacés ; seules les traces brutes
+  sont élaguées chaque jour (expériences au-delà des 20 000 plus récentes, métriques de plus de
+  60 jours). Croissance mesurée : quelques centaines de lignes par heure de vie active.
+- **Petit à-coup aux sauvegardes complètes** : ≈ 35 ms sur le fil principal toutes les 10 min, lors
+  d'un moment marquant et à la fermeture ; les sauvegardes courantes (toutes les 2 min) prennent
+  ≈ 9,5 ms (mesures sans GPU, voir le rapport de performances).
 - **Fermeture brutale** (plantage, fin de tâche) : les expériences et le journal sont écrits
-  toutes les 5 s, mais l'état complet (pose, esprit, monde) peut revenir jusqu'à 120 s en arrière.
+  toutes les 5 s, mais l'état complet (pose, esprit, monde) peut revenir jusqu'à 120 s en arrière,
+  et les croyances (objets vus, carte apprise) jusqu'à 10 min.
   Une coupure de courant peut perdre les toutes dernières écritures (SQLite en mode WAL,
   `synchronous = NORMAL`) sans abîmer la base ; ce cas n'a pas été essayé.
+- **Comportement encore perfectible** : Lumi choisit souvent d'examiner ou de toucher (plus de la
+  moitié de ses choix) et saute rarement de lui-même ; son saut s'améliore quand il s'y exerce.
 - **Vie hors ligne simplifiée** : 7 jours au plus, Lumi ne se déplace pas pendant l'absence et
   n'apprend rien.
 - **Réglages par fichier** seulement (`settings.cfg`, aucun écran de réglages) ;

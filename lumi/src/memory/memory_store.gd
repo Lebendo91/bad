@@ -769,7 +769,8 @@ static func _to_safe(v: Variant) -> Variant:
 		TYPE_DICTIONARY:
 			return _dict_to_safe(v)
 		TYPE_PACKED_BYTE_ARRAY:
-			return {"@PackedByteArray": Marshalls.raw_to_base64(v)}
+			# raw_to_base64 d'un tableau vide écrit une erreur du moteur : "" est relu comme vide.
+			return {"@PackedByteArray": "" if (v as PackedByteArray).is_empty() else Marshalls.raw_to_base64(v)}
 		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_STRING_ARRAY:
 			return {"@" + type_string(typeof(v)): Array(v)}
 	if typeof(v) in _NUMERIC_TYPES:
@@ -880,7 +881,9 @@ static func _decode_tag(tag: String, p: Variant) -> Array:
 				out[pair[0]] = pair[1]
 			return [true, out]
 		"PackedByteArray":
-			return [true, Marshalls.base64_to_raw(p)] if p is String else [false, null]
+			if not p is String:
+				return [false, null]
+			return [true, PackedByteArray() if p == "" else Marshalls.base64_to_raw(p)]
 		"PackedStringArray":
 			return [true, PackedStringArray(p)] if p is Array else [false, null]
 	if not _all_numbers(p):
