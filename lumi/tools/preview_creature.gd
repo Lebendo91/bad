@@ -103,7 +103,7 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		var path := "%s/creature_%s.png" % [OUT_DIR, shot]
 		img.save_png(ProjectSettings.globalize_path(path))
-		print("[aperçu] %s -> %s" % [shot, path])
+		print("[aperçu] %s -> %s (%d ms, %d i/s)" % [shot, path, Time.get_ticks_msec(), Engine.get_frames_per_second()])
 		imgs.append(img)
 	_save_sheet(imgs)
 	get_tree().quit()

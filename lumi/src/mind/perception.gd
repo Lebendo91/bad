@@ -88,8 +88,9 @@ func setup(p_world, p_creature, p_beliefs: Beliefs) -> void:
 	creature = p_creature
 	beliefs = p_beliefs
 	rng.seed = SEED
-	_link(Events, "world_sound", _on_world_sound)
-	_link(Events, "splash", _on_splash)
+	var events := _autoload("Events")
+	_link(events, "world_sound", _on_world_sound)
+	_link(events, "splash", _on_splash)
 	if creature != null:
 		for s in ["bumped", "blocked", "fell_in_water", "jump_finished"]:
 			if creature.has_signal(s):
@@ -180,7 +181,15 @@ func _head_dir() -> Vector3:
 func _night() -> float:
 	if world.has_method("night"):
 		return clampf(float(world.night()), 0.0, 1.0)
-	return 1.0 - SimClock.daylight()
+	var clock := _autoload("SimClock")
+	return 1.0 - float(clock.call("daylight")) if clock else 0.0
+
+
+## Autoload par son nom, résolu à l'exécution (les scripts lancés par -s sont compilés avant
+## l'enregistrement des autoloads).
+static func _autoload(name: String) -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null(name) if tree and tree.root else null
 
 
 # --- Vue et toucher ---------------------------------------------------------------------------------

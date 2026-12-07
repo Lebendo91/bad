@@ -5,7 +5,9 @@ class_name Synth
 const RATE := 22050
 
 
-class Noise:
+## Générateur pseudo-aléatoire congruentiel (déterministe). Nommé Lcg pour ne pas masquer
+## la classe native Noise de Godot.
+class Lcg:
 	var state := 22222
 
 	func _init(seed: int) -> void:
@@ -45,7 +47,7 @@ static func bell(freqs: Array, decays: Array, gains: Array, dur: float, seed := 
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	for i in n:
 		var t := float(i) / RATE
 		var s := 0.0
@@ -61,7 +63,7 @@ static func noise_burst(dur: float, attack: float, decay: float, cutoff: float, 
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var a := 1.0 - exp(-TAU * cutoff / RATE)
 	var lp := 0.0
 	for i in n:
@@ -78,7 +80,7 @@ static func rustle(dur: float, seed := 3) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var hp := 0.0
 	var prev := 0.0
 	var flutter := 0.0
@@ -98,7 +100,7 @@ static func splash(dur: float, seed := 5, small := false) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var lp := 0.0
 	for i in n:
 		var t := float(i) / RATE
@@ -130,7 +132,7 @@ static func creak(seed := 9) -> PackedFloat32Array:
 	var n := int(0.55 * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var ph := 0.0
 	for i in n:
 		var t := float(i) / RATE
@@ -145,7 +147,7 @@ static func munch(seed := 11) -> PackedFloat32Array:
 	var n := int(0.45 * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var lp := 0.0
 	for i in n:
 		var t := float(i) / RATE
@@ -176,7 +178,7 @@ static func wind_loop(dur: float, seed := 17) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var lp1 := 0.0
 	var lp2 := 0.0
 	for i in n:
@@ -194,7 +196,7 @@ static func brook_loop(dur: float, seed := 19) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var lp := 0.0
 	var bub_t := 0.0
 	var bub_f := 800.0
@@ -218,7 +220,7 @@ static func crickets_loop(dur: float, seed := 23) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var voices := 3
 	var periods: Array = []
 	var offsets: Array = []
@@ -242,7 +244,7 @@ static func crickets_loop(dur: float, seed := 23) -> PackedFloat32Array:
 
 ## Petit gazouillis d'oiseau (joué de temps en temps le jour).
 static func chirp(seed: int) -> PackedFloat32Array:
-	var nz := Noise.new(seed)
+	var nz := Lcg.new(seed)
 	var notes := 2 + int(absf(nz.next()) * 4.0)
 	var dur := notes * 0.11 + 0.1
 	var n := int(dur * RATE)
@@ -277,6 +279,45 @@ static func blip(pitch: float, dur: float, vowel: int, seed := 29) -> PackedFloa
 		s *= 0.7 + 0.3 * sin(TAU * float(fm[0]) * t) * 0.3 + 0.2 * sin(TAU * float(fm[1]) * t) * 0.15
 		var env := smoothstep(0.0, 0.012, t) * (1.0 - smoothstep(dur * 0.55, dur, t))
 		out[i] = s * env
+	return _normalize(out, 0.5)
+
+
+## Coassement de grenouille (« rê-ribit ») : deux ou trois syllabes rauques, graves et douces.
+static func croak(seed := 43) -> PackedFloat32Array:
+	var nz := Lcg.new(seed)
+	var f0 := 135.0 + absf(nz.next()) * 55.0
+	var bright := 0.15 + absf(nz.next()) * 0.12
+	# Syllabes : début (s), durée (s), hauteur relative.
+	var starts := PackedFloat32Array([0.0, 0.15])
+	var lens := PackedFloat32Array([0.11, 0.17])
+	var pitches := PackedFloat32Array([1.0, 1.14])
+	if absf(nz.next()) > 0.55:
+		starts.append(0.37)
+		lens.append(0.1)
+		pitches.append(0.95)
+	var dur := starts[starts.size() - 1] + lens[lens.size() - 1] + 0.05
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var env := 0.0
+		var pitch := 1.0
+		for k in starts.size():
+			var lt := t - starts[k]
+			if lt >= 0.0 and lt < lens[k]:
+				env = pow(sin(PI * lt / lens[k]), 0.7)
+				pitch = pitches[k] * (1.0 + 0.08 * (1.0 - lt / lens[k]))
+		ph += TAU * f0 * pitch / RATE
+		# Dent de scie adoucie + grain rauque (modulation rapide), deux passe-bas : timbre rond.
+		var saw := fmod(ph / TAU, 1.0) * 2.0 - 1.0
+		var rasp := 0.55 + 0.45 * sin(TAU * 38.0 * t)
+		lp += 0.22 * (saw * env * rasp - lp)
+		lp2 += 0.35 * (lp - lp2)
+		out[i] = lp2 + sin(ph * 3.0) * bright * env * rasp * 0.3
 	return _normalize(out, 0.5)
 
 

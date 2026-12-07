@@ -206,7 +206,9 @@ static func flower(kind: String, variant: int, bloom := 1.0) -> ArrayMesh:
 			var a := TAU * (MathX.hash01(variant * 7 + i) + i * 0.5)
 			var p := stem[1] + Vector3(cos(a), 0, sin(a)) * 0.045
 			m.add_blob(_x(p, Vector3(0, rad_to_deg(-a), -25)), Vector3(0.06, 0.012, 0.025) * (2.0 if kind == "sunflower" else 1.0), 1, Palette.LEAF_DARK, Palette.LEAF, 0.0, 1.0, 0, true)
-		var b := clampf(bloom, 0.3, 1.3)
+		# Têtes un peu exagérées (style livre illustré) pour rester lisibles à hauteur de caméra.
+		var hs := 1.0 if kind == "sunflower" else 1.5
+		var b := clampf(bloom, 0.3, 1.3) * hs
 		if bloom < 0.15:
 			# Fleur défleurie (pissenlit soufflé) : il ne reste qu'un petit réceptacle vert.
 			m.add_blob(_x(top + Vector3(0, 0.01, 0)), Vector3(0.016, 0.012, 0.016), 1, Palette.LEAF_DARK, Palette.LEAF, 0.0, 1.0, 0, true)
@@ -234,7 +236,7 @@ static func flower(kind: String, variant: int, bloom := 1.0) -> ArrayMesh:
 					var a := TAU * i / float(n)
 					var off := face * (Vector3(cos(a), 0, sin(a)) * r * b)
 					m.add_blob(Transform3D(face * Basis.from_euler(Vector3(0, -a, 0)), top + Vector3(0, 0.012, 0) + off), Vector3(pl, 0.008, pl * 0.45) * b, 1, petal.darkened(0.04), petal.lightened(0.05), 0.0, 1.0, 0, true)
-				m.add_blob(Transform3D(face, top + Vector3(0, 0.02, 0)), Vector3(r * 0.75, r * 0.4, r * 0.75), 1, center.darkened(0.08), center, 0.0, 1.0, 0, true)
+				m.add_blob(Transform3D(face, top + Vector3(0, 0.02, 0)), Vector3(r * 0.75, r * 0.4, r * 0.75) * hs, 1, center.darkened(0.08), center, 0.0, 1.0, 0, true)
 		return m.commit())
 
 

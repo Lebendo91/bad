@@ -12,8 +12,8 @@ const VIEWS := [
 	["prairie", Vector3(-2.0, 3.6, 0.5), Vector3(0.5, 0.4, -16.0)],
 	["etang", Vector3(13.0, 4.2, 19.0), Vector3(27.0, 0.0, 29.0)],
 	["bois", Vector3(-19.5, 2.6, 4.5), Vector3(-31.0, 1.2, 0.5)],
-	["jardin", Vector3(23.5, 4.2, -11.5), Vector3(37.0, 0.6, -10.0)],
-	["colline", Vector3(5.5, 5.8, -33.5), Vector3(-2.0, 3.4, -43.5)],
+	["jardin", Vector3(24.5, 5.0, -4.0), Vector3(37.0, 0.5, -10.5)],
+	["colline", Vector3(9.5, 5.5, -41.0), Vector3(-2.0, 5.0, -44.5)],
 ]
 const OUT_DIR := "res://tests/out"
 

@@ -47,7 +47,15 @@ func _init() -> void:
 func now() -> float:
 	if time_source.is_valid():
 		return float(time_source.call())
-	return SimClock.world_time
+	var clock := _autoload("SimClock")
+	return float(clock.get("world_time")) if clock else 0.0
+
+
+## Autoload par son nom, résolu à l'exécution (les scripts lancés par -s sont compilés avant
+## l'enregistrement des autoloads).
+static func _autoload(name: String) -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null(name) if tree and tree.root else null
 
 
 # --- Requêtes (§9) ------------------------------------------------------------------------------

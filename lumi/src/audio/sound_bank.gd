@@ -61,6 +61,10 @@ func _generate() -> void:
 	for k in 6:
 		chirps.append(Synth.to_wav(Synth.chirp(100 + k * 7)))
 	v["chirp"] = chirps
+	var croaks: Array[AudioStreamWAV] = []
+	for k in 3:
+		croaks.append(Synth.to_wav(Synth.croak(43 + k * 5)))
+	v["croak"] = croaks
 	sounds = s
 	variants = v
 
