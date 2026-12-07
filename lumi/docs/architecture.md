@@ -202,8 +202,10 @@ Les métriques d'apprentissage sont historisées (`metrics`) pour comparer Lumi 
 ## 7. Persistance et vie hors ligne
 
 - SQLite en mode WAL, chaque sauvegarde dans **une transaction**. Sauvegarde automatique toutes les
-  60 s et à la fermeture ; `PRAGMA integrity_check` au démarrage ; copies de secours tournantes
-  (`backup_to`), restauration automatique si la base est corrompue.
+  120 s, sur un moment marquant de l'esprit (au plus toutes les 30 s) et à la fermeture ; écritures
+  fréquentes groupées et vidées toutes les 5 s ; `PRAGMA integrity_check` au démarrage ; copie de
+  secours quotidienne par `VACUUM INTO` (`LumiDB.backup`, rotation : 5 récentes + 1 par jour sur
+  7 jours), restauration automatique si la base est corrompue.
 - **Horloge** : temps réel local par défaut (facteur réglable). Au redémarrage, le temps écoulé est
   calculé (borné, protégé contre les retours en arrière de l'horloge système).
 - **Simulation hors ligne déterministe** (graine = sauvegarde) : besoins, sommeil, repas pris à des
@@ -218,9 +220,10 @@ Les métriques d'apprentissage sont historisées (`metrics`) pour comparer Lumi 
 2. **Construction du prompt** : préfixe fixe (personnalité, règles : réponses courtes, ne jamais
    inventer de souvenir) puis contexte dynamique (état, émotions, lieu, souvenirs pertinents
    retrouvés par score lexical + récence + importance, faits sociaux, derniers échanges).
-3. **Client LLM** : `llama-server` lancé par l'application (priorité basse, threads limités),
-   connexion `127.0.0.1` uniquement, délai maximal, annulation. Sans modèle, un **repli honnête**
-   répond à partir de l'état réel et de la mémoire (phrases simples), sans prétendre être un LLM.
+3. **Client LLM** : `llama-server` lancé par l'application (priorité normale, fils limités par le
+   réglage `threads`, 4 par défaut), connexion `127.0.0.1` uniquement, délai maximal, annulation.
+   Sans modèle, un **repli honnête** répond à partir de l'état réel et de la mémoire (phrases
+   simples), sans prétendre être un LLM.
 4. **Bulle** au-dessus de la tête, texte dévoilé au rythme des syllabes, **babillage** synthétisé
    (une note par syllabe, intonation selon la ponctuation), bouche animée par la même enveloppe.
    Lumi continue son activité pendant qu'il parle.

@@ -1,0 +1,42 @@
+# Journal des modifications
+
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
+[SemVer](https://semver.org/lang/fr/).
+
+## [0.1.0] — 2026-12-07
+
+Première version complète de LUMI.
+
+### Ajouté
+- **Monde 3D illustré** (rendu Compatibilité OpenGL) : éclairage « fait main » en aplats, contours
+  au trait irrégulier, grain de papier ; pré, forêt, étang et ruisseau, nid couvert, lanterne ;
+  fleurs, baies, pommes, pommes de pin, tas de feuilles, champignons lumineux qui repoussent ;
+  jour et nuit réglés sur l'heure locale ; préréglages de qualité bas, moyen, haut (choix
+  automatique : moyen sur GPU Intel intégré).
+- **Corps de Lumi** : déplacements physiques en 3D (Jolt), marche, course, saut, gestes, animation
+  procédurale, bouche synchronisée avec le babillage.
+- **Esprit autonome** : perception à 5 Hz, besoins et émotions qui orientent les choix, décisions
+  par options à ~1 Hz, mémoire épisodique, sémantique et sociale, journal de la journée.
+- **Apprentissage en ligne**, uniquement à partir de ce que Lumi vit : modèle des effets des actions
+  (réseaux de neurones entraînés en tâche de fond), concepts d'objets, carte cognitive avec coûts
+  de terrain appris, curiosité fondée sur le progrès, valeur des options (Q-learning), compétence
+  de saut (politique gaussienne et RWR).
+- **Mémoire durable** SQLite (WAL) : sauvegarde complète en une transaction toutes les 120 s, sur
+  les moments marquants et à la fermeture ; copie de secours quotidienne ; contrôle d'intégrité et
+  restauration automatique à l'ouverture.
+- **Vie hors ligne** déterministe pendant l'absence (7 jours au plus) : besoins, sommeil, repas,
+  repousse du monde ; épisodes marqués « simulé » ; aucun apprentissage hors ligne.
+- **Dialogue** : compréhension locale des phrases simples (prénom, noms donnés aux choses et aux
+  lieux, suggestions), modèle de langage local facultatif (llama-server sur 127.0.0.1) ou réponses
+  de repli honnêtes tirées de l'état et de la mémoire ; bulle de parole et babillage synthétique.
+- **Interface** discrète : petite fenêtre de discussion, bulle, carnet d'étude (F1, masqué par
+  défaut) ; caméra en orbite à la souris ou au clavier.
+- **Sons** synthétisés au démarrage (ambiance, babillage) : aucun fichier audio externe.
+- **Confinement** (ADR 0007) : fichiers limités à `user://lumi/`, réseau limité à 127.0.0.1, seul
+  processus lancé : llama-server, rien n'est téléchargé par l'application.
+- **Outils** : `tools/setup_llm.ps1` (installation volontaire du modèle de langage sous Windows),
+  `tools/setup_llm.sh` (Linux, développement), `tools/measure_perf.gd` (mesures de performance),
+  préréglage d'export « Windows Desktop » (`export_presets.cfg`).
+- **Tests** automatiques sans fenêtre (`tests/run_tests.sh`) et documentation : architecture,
+  contrats, décisions (ADR 0001 à 0007), apprentissage, persistance, modèle de langage, export
+  Windows, rapport de performances.
