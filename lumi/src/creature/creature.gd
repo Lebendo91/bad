@@ -789,12 +789,16 @@ func _bounds() -> Rect2:
 func _avoid(dir: Vector3) -> Vector3:
 	if _cast_free(dir):
 		return dir
+	# La raison d'un blocage est l'obstacle droit devant, pas celui des sondes de contournement.
+	var why := _last_reason
 	for a in [0.6, 1.1, 1.6]:
 		for s in [_avoid_side, -_avoid_side]:
 			var d2 := dir.rotated(Vector3.UP, float(a) * float(s))
 			if _cast_free(d2) and _hazard(d2) == "":
 				_avoid_side = s
+				_last_reason = why
 				return d2
+	_last_reason = why
 	return Vector3.ZERO
 
 

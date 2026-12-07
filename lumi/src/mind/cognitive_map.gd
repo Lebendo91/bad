@@ -602,7 +602,9 @@ func _unknown_around(i: int) -> int:
 # --- Sérialisation ------------------------------------------------------------------------------------
 
 static func _pack(b: PackedByteArray) -> String:
-	return Marshalls.raw_to_base64(b.compress(FileAccess.COMPRESSION_DEFLATE))
+	# raw_to_base64 d'un tableau vide écrit « Condition ret.is_empty() » : "" (relu comme vide).
+	var z := b.compress(FileAccess.COMPRESSION_DEFLATE) if not b.is_empty() else PackedByteArray()
+	return "" if z.is_empty() else Marshalls.raw_to_base64(z)
 
 
 static func _unpack(s: Variant, size: int) -> PackedByteArray:

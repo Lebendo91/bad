@@ -22,6 +22,9 @@ func _start() -> void:
 	var ms := Time.get_ticks_msec() - _t0
 	print("[test] %d vérifications, %d échecs (%d ms)" % [checks, failures, ms])
 	_silence_audio()
+	for i in 3:   # le serveur audio libère au fil principal les lectures arrêtées
+		await process_frame
+		OS.delay_msec(30)
 	quit(1 if failures > 0 else 0)
 
 
