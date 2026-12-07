@@ -279,54 +279,73 @@ static func plural(word: String) -> String:
 	return w + "s"
 
 
-static func describe(f: PackedFloat32Array) -> String:
+static func describe(f: PackedFloat32Array, many := true) -> String:
+	var noun := "choses" if many else "chose"
 	if f.size() < 14:
-		return "les choses"
-	var col := color_word(Color(f[0], f[1], f[2]))
-	var size := f[6]
-	var parts := "les "
-	if size < 0.3:
-		parts += "petites "
-	elif size > 0.72:
-		parts += "grandes "
-	parts += "choses " + col
-	var shape := ""
+		return "les choses" if many else "cette chose"
+	var col := color_word(Color(f[0], f[1], f[2]), many)
+	var out := "les " if many else "cette "
+	if f[6] < 0.3:
+		out += "petites " if many else "petite "
+	elif f[6] > 0.72:
+		out += "grandes " if many else "grande "
+	out += noun + " " + col
 	if f[13] > 0.4:
-		shape = "qui luisent"
-	elif f[10] > 0.6:
-		shape = "duveteuses"
+		return out + (" qui luisent" if many else " qui luit")
+	var shape := ""
+	if f[10] > 0.6:
+		shape = "duveteuse"
 	elif f[7] > 0.6:
-		shape = "rondes"
+		shape = "ronde"
 	elif f[8] > 0.6:
-		shape = "allongées"
+		shape = "allongée"
 	elif f[9] > 0.6:
-		shape = "plates"
-	if shape == "qui luisent":
-		return parts + " " + shape
-	return parts + (" et " + shape if shape != "" else "")
+		shape = "plate"
+	if shape == "":
+		return out
+	return out + " et " + shape + ("s" if many else "")
 
 
-static func color_word(c: Color) -> String:
+## Groupe nominal singulier (« ce galet », « cette pomme », « cette petite chose rouge »).
+## gender : "f", "m" ou "" (inconnu : masculin).
+static func label_one(name: String, proto: PackedFloat32Array, gender := "") -> String:
+	var n := name.strip_edges()
+	if n == "":
+		return describe(proto, false)
+	if gender == "f":
+		return "cette " + n
+	if n.left(1).to_lower() in ["a", "e", "i", "o", "u", "y", "h", "é", "è", "ê", "â", "î", "ô", "û"]:
+		return "cet " + n
+	return "ce " + n
+
+
+static func color_word(c: Color, many := true) -> String:
+	var w := _color_base(c)
+	if many and not w.ends_with("s") and w != "orange":
+		return w + "s"
+	return w
+
+
+static func _color_base(c: Color) -> String:
 	var v := c.v
-	var s := c.s
 	if v < 0.18:
-		return "noires"
-	if s < 0.15:
-		return "blanches" if v > 0.8 else "grises"
+		return "noire"
+	if c.s < 0.15:
+		return "blanche" if v > 0.8 else "grise"
 	var h := c.h * 360.0
 	if h < 15.0 or h >= 345.0:
-		return "brunes" if v < 0.4 else "rouges"
+		return "brune" if v < 0.4 else "rouge"
 	if h < 45.0:
-		return "brunes" if v < 0.6 else "orange"
+		return "brune" if v < 0.6 else "orange"
 	if h < 70.0:
-		return "jaunes"
+		return "jaune"
 	if h < 165.0:
-		return "vertes"
+		return "verte"
 	if h < 255.0:
-		return "bleues"
+		return "bleue"
 	if h < 300.0:
-		return "violettes"
-	return "roses"
+		return "violette"
+	return "rose"
 
 
 func to_dict() -> Dictionary:
