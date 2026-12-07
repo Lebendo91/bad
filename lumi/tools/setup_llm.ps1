@@ -225,7 +225,10 @@ function Install-Server {
             $asset = Find-WinAsset $release $patterns
         } else {
             $api = "https://api.github.com/repos/$LlamaRepo/releases?per_page=30"
-            try { $list = @(Get-Json $api) } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message). Si c'est une erreur 403 (limite de requêtes de GitHub), attendez une heure, ou téléchargez à la main l'archive « llama-bNNNN-bin-win-cpu-x64.zip » depuis github.com/$LlamaRepo/releases puis relancez avec -LlamaZip <chemin du zip>." }
+            try { $listRaw = Get-Json $api } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message). Si c'est une erreur 403 (limite de requêtes de GitHub), attendez une heure, ou téléchargez à la main l'archive « llama-bNNNN-bin-win-cpu-x64.zip » depuis github.com/$LlamaRepo/releases puis relancez avec -LlamaZip <chemin du zip>." }
+            # Windows PowerShell 5.1 renvoie un tableau JSON comme un seul objet : on le dépile à coup sûr.
+            $list = @()
+            foreach ($x in $listRaw) { $list += $x }
             foreach ($r in $list) {
                 if ([bool](Get-Prop $r 'draft')) { continue }
                 $found = Find-WinAsset $r $patterns
