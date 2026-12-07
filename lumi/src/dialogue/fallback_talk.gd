@@ -50,6 +50,10 @@ const TEMPLATES := {
 		["c1", "J'arrive !"], ["c2", "Oui, je viens !"], ["c3", "D'accord, j'arrive{o} !"],
 		["c4", "Mmh… j'ai un peu sommeil, mais j'arrive.", "sleepy"],
 	],
+	"go_place": [["g1", "D'accord, j'y vais !"], ["g2", "Oui, j'y vais."], ["g3", "J'y vais, je regarde !"]],
+	"approach": [["a1", "D'accord, je vais voir !"], ["a2", "J'y vais, je m'approche."]],
+	"jump": [["j1", "Oui, je saute !"], ["j2", "D'accord, j'essaie de sauter !"]],
+	"eat": [["e1", "D'accord, je regarde si je peux manger."], ["e2", "J'essaie de manger !"]],
 	"look": [
 		["l1", "Où ça ? Je regarde !"], ["l2", "Oh ? Qu'est-ce qu'il y a ?"],
 		["l3", "Je regarde partout !"], ["l4", "Montre-moi, je cherche du regard."],

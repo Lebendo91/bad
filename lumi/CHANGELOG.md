@@ -3,6 +3,19 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.1] — 2026-12-07
+
+### Corrigé
+- **« Il dit oui mais ne fait rien »** : les règles comprennent maintenant « va voir l'étang »,
+  « approche-toi de X », « saute », « mange X » (avant : « inconnu »), sans les confondre avec
+  « viens ici » ou une interdiction.
+- Lieu nommé mais encore inconnu (l'étang à la première partie) : Lumi dit honnêtement qu'elle ne
+  sait pas où c'est, **part le chercher** en explorant, puis y va dès qu'elle le voit.
+- Une réponse du modèle qui promet une action que l'esprit ne fera pas est remplacée par une
+  réponse honnête.
+- Les demandes du propriétaire pèsent plus lourd que la curiosité ; « aller à » et « s'approcher »
+  ne sont plus interrompus par une envie passagère.
+
 ## [0.2.0] — 2026-12-07
 
 ### Ajouté

@@ -13,11 +13,11 @@ extends RefCounted
 ##   is_question: bool, confidence: float, normalized: String, keywords: Array[String]
 
 const INTENTS := ["greeting", "farewell", "how_are_you", "whats_up", "teach_name", "owner_name",
-	"come_here", "look", "praise", "scold", "memory_question", "sleep", "play", "affection",
+	"come_here", "go_place", "approach", "jump", "eat", "look", "praise", "scold", "memory_question", "sleep", "play", "affection",
 	"question", "unknown"]
 
 ## Ordre de priorité de l'intention principale (les requêtes et les noms d'abord).
-const PRIORITY := ["owner_name", "teach_name", "play", "come_here", "sleep", "look",
+const PRIORITY := ["owner_name", "teach_name", "play", "come_here", "sleep", "go_place", "approach", "jump", "eat", "look",
 	"memory_question", "how_are_you", "whats_up", "scold", "praise", "affection", "farewell",
 	"greeting"]
 
@@ -174,7 +174,13 @@ static func parse(text: String) -> Dictionary:
 		found["teach_name"] = true
 	if _match_play(w):
 		found["play"] = true
-	if _match_come(w):
+	var req := _match_actions(w)
+	for k in req:
+		if k == "target":
+			slots["target"] = req[k]
+		else:
+			found[k] = true
+	if not found.has("go_place") and not found.has("approach") and _match_come(w):
 		found["come_here"] = true
 	if _match_sleep(w):
 		found["sleep"] = true
@@ -394,6 +400,78 @@ static func _match_come(w: PackedStringArray) -> bool:
 		return true
 	var i := _find(w, "approche")
 	return i >= 0 and (_clause_start(w, i) or (i + 1 < w.size() and w[i + 1] in ["toi", "ici", "lumi"]))
+
+
+const GO_VERBS := ["va", "vas", "aller", "allez", "cours", "courez", "file", "filez", "marche", "rends", "emmene"]
+const GO_SKIP := ["voir", "regarder", "a", "au", "aux", "vers", "jusqu", "jusque", "dans", "sur", "chez",
+	"de", "du", "des", "le", "la", "l", "les", "un", "une", "ce", "cette", "donc", "te", "toi", "lumi",
+	"maintenant", "vite", "pres", "cote", "pour", "y", "d", "bien", "un", "peu"]
+const GO_NOT_PLACE := ["ailleurs", "loin", "plus", "dormir", "coucher", "lit", "jouer", "manger", "sieste", "reposer", "bien", "mal",
+	"droite", "gauche", "devant", "derriere", "ici", "la", "toi", "moi", "chercher", "voir", "faire"]
+const TARGET_END := ["et", "puis", "ensuite", "pour", "mais", "parce", "car", "si", "donc", "stp", "svp", "s"]
+
+
+## Mot(s) cibles après l'indice i (articles et prépositions sautés), sans ponctuation. Peut être vide.
+static func _target_after(w: PackedStringArray, i: int, skip: Array) -> String:
+	var out: Array = []
+	var k := i + 1
+	while k < w.size() and w[k] in skip and not w[k].begins_with("|"):
+		k += 1
+	while k < w.size() and out.size() < 3 and not w[k].begins_with("|") and not w[k] in TARGET_END:
+		if not w[k] in skip or out.size() > 0:
+			out.append(w[k])
+		k += 1
+	return " ".join(PackedStringArray(out))
+
+
+## Demandes d'action avec cible : aller (lieu), s'approcher d'un objet, sauter, manger.
+## Renvoie {intent: true, target: String} (vide si rien).
+static func _match_actions(w: PackedStringArray) -> Dictionary:
+	var out := {}
+	var neg := _find(w, "ne fais pas") >= 0 or _has_any(w, ["mange pas", "ne mange pas", "ne saute pas", "saute pas", "ne va pas", "va pas"])
+	if neg:
+		return out
+	# S'approcher d'un objet : « approche-toi de la lanterne », « va près de l'arbre ».
+	var ia := _find(w, "approche")
+	if ia >= 0 and ia + 1 < w.size():
+		var j := ia + 1
+		if w[j] in ["toi", "t"]:
+			j += 1
+		if j < w.size() and w[j] in ["de", "du", "des", "d"]:
+			var tg := _target_after(w, j, GO_SKIP)
+			if tg != "":
+				out["approach"] = true
+				out["target"] = tg
+				return out
+	var ip := _find(w, "pres de")
+	if ip < 0:
+		ip = _find(w, "cote de")
+	if ip >= 0 and _word_not_after(w, GO_VERBS, ["je", "tu", "il", "on", "ne", "n"]) >= 0:
+		var tg2 := _target_after(w, ip + 1, GO_SKIP)
+		if tg2 != "" and not tg2 in GO_NOT_PLACE and not tg2 in ["moi", "toi"]:
+			out["approach"] = true
+			out["target"] = tg2
+			return out
+	var ig := _word_not_after(w, GO_VERBS, PRONOUNS_BEFORE_VERB + ["pas"])
+	if ig >= 0 and ig + 1 < w.size() and w[ig + 1] in ["tu", "t", "vous", "on", "il", "elle", "je"]:
+		ig = -1   # « comment vas-tu ? » : inversion, pas un ordre
+	if ig >= 0 and not _has_any(w, ["va dormir", "va te coucher", "va au lit", "va jouer", "va manger", "va te reposer", "va bien"]):
+		var tg3 := _target_after(w, ig, GO_SKIP)
+		if tg3 != "" and not tg3 in GO_NOT_PLACE:
+			out["go_place"] = true
+			out["target"] = tg3
+			return out
+	var ij := _word_not_after(w, ["saute", "sautes", "sautez", "grimpe", "grimpes", "monte", "montez"], PRONOUNS_BEFORE_VERB + ["pas"])
+	if ij >= 0:
+		out["jump"] = true
+		out["target"] = _target_after(w, ij, ["sur", "dessus", "le", "la", "l", "un", "une", "au", "aux"])
+		return out
+	var ie := _word_not_after(w, ["mange", "manges", "mangez", "goute", "croque"], PRONOUNS_BEFORE_VERB + ["pas", "ai", "as", "a", "avons", "avez", "ont", "vais", "vas", "va"])
+	if ie >= 0:
+		out["eat"] = true
+		out["target"] = _target_after(w, ie, ["le", "la", "l", "les", "un", "une", "des", "du", "ca", "ce", "cette"])
+		return out
+	return out
 
 
 static func _match_look(w: PackedStringArray) -> bool:

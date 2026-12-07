@@ -232,6 +232,8 @@ func _request_note() -> String:
 		return "Tu ne sais pas encore faire ce qu'il te demande : dis-le simplement."
 	if str(m.get("request", "")) == "" or not m.has("request_ok"):
 		return ""
+	if bool(m["request_ok"]) and bool(m.get("request_search", false)):
+		return "Tu ne sais pas encore où c'est : tu pars le chercher."
 	if bool(m["request_ok"]):
 		return "Tu vas essayer de le faire tout de suite."
 	return "Tu ne peux pas le faire (%s) : dis-le simplement, sans inventer." % str(m.get("request_why", "tu ne sais pas encore"))
@@ -257,7 +259,11 @@ func _on_llm_completed(id: int, text: String) -> void:
 		_reply_fallback(int(_pending["serial"]))
 		return
 	var chk := language.check_reply(clean, str(_pending["text"]))
-	if chk["ok"]:
+	if chk["ok"] and _contradicts_request(str(chk["text"])):
+		DialogueUtil.log_msg("info", "dialogue", "réponse qui promet ce que l'esprit ne fera pas : remplacée")
+		_pending["model_ok"] = true
+		_reply_fallback(int(_pending["serial"]))
+	elif chk["ok"]:
 		_deliver(str(chk["text"]), "llm")
 	elif int(_pending.get("attempt", 0)) == 0:
 		DialogueUtil.log_msg("info", "dialogue", "réponse trop riche pour le niveau %d (%s) : nouvel essai" % [language.level(), ", ".join(PackedStringArray(chk["unknown"]))])
@@ -301,13 +307,31 @@ func _reply_fallback(serial: int) -> void:
 	var ctx := {"owner_name": _owner(snap), "memories": mems, "llm_status": ""}
 	var core := fallback.reply(nlu, snap, ctx)
 	var m: Dictionary = _pending.get("mind", {})
-	if str(_pending["nlu"].get("intent", "")) == "request" or (m.has("request_ok") and not bool(m["request_ok"])):
+	if str(_pending["nlu"].get("intent", "")) == "request":
 		core = "Je ne sais pas faire ça."
+	elif m.has("request_ok") and not bool(m["request_ok"]):
+		core = {"go_place": "Je ne sais pas où c'est.", "approach": "Je ne vois pas ça.",
+			"jump": "Je ne vois rien pour sauter.", "eat": "Je ne sais pas quoi manger."}.get(str(m.get("request", "")), "Je ne sais pas faire ça.")
+	elif bool(m.get("request_search", false)):
+		core = "Je ne sais pas où c'est, mais je cherche !"
 	var text := language.simplify(core)
 	var notice := "" if _pending.get("model_ok", false) else fallback.take_notice(_fallback_status())
 	if notice != "":
 		text += " " + notice
 	_deliver(text, "fallback")
+
+
+## Le modèle promet-il une action que l'esprit ne fera pas ? (« ok, j'y vais » alors que le lieu est inconnu)
+func _contradicts_request(reply: String) -> bool:
+	var m: Dictionary = _pending.get("mind", {})
+	var refused := (m.has("request_ok") and not bool(m["request_ok"])) or str(_pending["nlu"].get("intent", "")) == "request"
+	if not refused:
+		return false
+	var f := " %s " % DialogueUtil.fold(reply)
+	for neg in [" pas ", " ne sais ", " sais pas ", " peux pas ", " connais pas ", " impossible ", " non "]:
+		if f.contains(neg):
+			return false
+	return true
 
 
 func _fallback_status() -> String:

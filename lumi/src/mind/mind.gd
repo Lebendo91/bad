@@ -487,7 +487,7 @@ func _start_option(o: Option) -> void:
 		beliefs.set_focus(o.target_key)
 	if o.resumed:
 		decision.remove_intention(o.signature())
-	if o.request != "":
+	if o.request != "" and not o.feat.has("search_request"):
 		social.complete_request(o.request)
 	if Decision.is_play(o):
 		emotions.impulse("excitement", 0.15, "jouer", t)
@@ -662,10 +662,26 @@ func option_for_request(type: String) -> Option:
 			return Option.sleep(nest["pos"] if not nest.is_empty() else Vector3.INF)
 		"go_place":
 			var pl := _place_named(str(_request_target.get("go_place", "")))
-			return Option.go_place(pl, "à " + place_label(pl)) if not pl.is_empty() else null
+			if not pl.is_empty():
+				var gp := Option.go_place(pl, "à " + place_label(pl))
+				gp.interruptible = false   # demandé par le propriétaire : on y va vraiment
+				return gp
+			# Lieu nommé mais encore inconnu : je le cherche en explorant (honnête : je ne sais pas où c'est).
+			if _is_water_word(str(_request_target.get("go_place", ""))):
+				var fr := frontier_points(1)
+				if not fr.is_empty():
+					var so := Option.explore(fr[0]["pos"])
+					so.label_fr = "chercher l'étang"
+					so.feat["search_request"] = "go_place"
+					return so
+			return null
 		"approach":
 			var inst := _instance_named(str(_request_target.get("approach", "")))
-			return Option.investigate(inst["key"], label_one(inst)) if not inst.is_empty() else null
+			if inst.is_empty():
+				return null
+			var ao := Option.investigate(inst["key"], label_one(inst))
+			ao.interruptible = false
+			return ao
 		"jump":
 			var best := {}
 			for inst in beliefs.known_instances(300.0):
@@ -706,8 +722,17 @@ func _place_named(what: String) -> Dictionary:
 	if w.contains(" etang ") or w.contains(" mare ") or w.contains(" lac "):
 		var wp := nearest_water(self_pos()) if knows_water() else Vector3.INF
 		if wp != Vector3.INF:
+			var me := self_pos()
+			var back := Vector3(me.x - wp.x, 0.0, me.z - wp.z)
+			if back.length() > 3.5:
+				wp += back.normalized() * 2.2   # la rive, pas l'eau elle-même
 			return {"id": -1, "name": "", "kind": "eau", "pos": wp}
 	return {}
+
+
+func _is_water_word(what: String) -> bool:
+	var w := " %s " % DialogueUtil.fold(what)
+	return w.contains(" etang ") or w.contains(" mare ") or w.contains(" lac ") or w.contains(" eau ")
 
 
 ## Objet connu (encore là) dont le nom appris apparaît dans `what` ; {} sinon.
@@ -1290,7 +1315,9 @@ func on_owner_message(text: String, intent: Dictionary) -> Dictionary:
 	if out["request"] != "":
 		# Demande avec une cible (lieu, objet) : l'esprit dit honnêtement s'il peut la faire.
 		_request_target[out["request"]] = str((intent.get("slots", {}) as Dictionary).get("target", ""))
-		out["request_ok"] = option_for_request(out["request"]) != null
+		var ro := option_for_request(out["request"])
+		out["request_ok"] = ro != null
+		out["request_search"] = ro != null and ro.feat.has("search_request")
 		if not out["request_ok"]:
 			social.complete_request(out["request"])
 			out["request_why"] = {"go_place": "tu ne connais pas cet endroit", "approach": "tu ne vois pas de quoi il parle",

@@ -140,6 +140,10 @@ static func rules_suffice(r: Dictionary) -> bool:
 		return str(r.get("name", "")) != ""
 	if it in ["come_here", "look"] and _has_object(w):
 		return false   # « approche-toi de l'arbre », « va voir le caillou » : le modèle extrait la cible
+	if it in ["go_place", "approach"]:
+		return str((r.get("slots", {}) as Dictionary).get("target", "")) != ""
+	if it in ["jump", "eat"]:
+		return true
 	if it in RULE_STRONG:
 		return true
 	if it in RULE_WEAK:

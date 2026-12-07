@@ -134,7 +134,7 @@ func utility(o: Option, s: Dictionary) -> float:
 	p["variety"] = -0.6 * repetition(o.type)
 	p["cost"] = -float(o.feat.get("dist", 0.0)) * (0.012 + 0.04 * fat) - (0.12 * fat if o.type == "jump_onto" else 0.0)
 	if o.request != "":
-		p["request"] = 1.2
+		p["request"] = 2.2
 	var u := 0.0
 	for k in p:
 		u += float(p[k])
