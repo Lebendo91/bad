@@ -229,7 +229,8 @@ func observe_obstacle(x: float, z: float, ground_height: float, obstacle_height:
 	var i := index_of(x, z)
 	if (flags[i] & F_KNOWN) == 0:
 		height[i] = ground_height
-	passable[i] *= OBSTACLE_KEEP
+	if i != _last_visit_cell:   # la cellule où se tient Lumi est praticable, quoi qu'on y voie
+		passable[i] *= OBSTACLE_KEEP
 	_set_known(i)
 	_refresh(i)
 
@@ -239,6 +240,8 @@ func mark_blocked(pos: Vector3, reason: String) -> void:
 	if not inside(pos.x, pos.z):
 		return
 	var i := index_of(pos.x, pos.z)
+	if i == _last_visit_cell:
+		return   # jamais la cellule où se tient Lumi : il s'y enfermerait
 	bump_time[i] = maxf(_now(), 1.0)
 	_bumped[i] = true
 	_bump_reason[i] = reason
@@ -273,7 +276,8 @@ func learned_speed(p_ground_class: int) -> float:
 	return speeds[p_ground_class]
 
 
-## Lumi se trouve en `pos` : compte une visite par entrée dans une cellule.
+## Lumi se trouve en `pos` : compte une visite par entrée dans une cellule. Il s'y tient : un
+## blocage heurté y est effacé et un obstacle vu affaibli (une nouvelle preuve le rétablira).
 func visit(pos: Vector3) -> void:
 	if not inside(pos.x, pos.z):
 		return
@@ -282,6 +286,12 @@ func visit(pos: Vector3) -> void:
 		visits[i] = mini(visits[i] + 1, 0x7FFFFFFF)
 		_last_visit_cell = i
 	last_visit[i] = _now()
+	if bump_time[i] > 0.0 or passable[i] < 0.5:
+		bump_time[i] = 0.0
+		_bumped.erase(i)
+		_bump_reason.erase(i)
+		passable[i] = maxf(passable[i], 0.6)
+		_refresh(i)
 
 
 func visits_at(pos: Vector3) -> int:
@@ -449,16 +459,24 @@ func plan(from: Vector3, to: Vector3) -> PackedVector3Array:
 		if goal.x < 0:
 			return out
 		exact = false
-	var from_solid := astar.is_point_solid(fc)
+	# Départ marqué solide : on part de la cellule libre la plus proche (le corps saura en sortir).
+	var start := fc
+	if astar.is_point_solid(fc):
+		var nf := _nearest_free(fc, 3, tc)
+		if nf.x >= 0:
+			start = nf
+	var from_solid := astar.is_point_solid(start)
 	if from_solid:
-		astar.set_point_solid(fc, false)
-	var ids: Array[Vector2i] = astar.get_id_path(fc, goal)
+		astar.set_point_solid(start, false)
+	var ids: Array[Vector2i] = astar.get_id_path(start, goal)
 	if from_solid:
-		astar.set_point_solid(fc, true)
+		astar.set_point_solid(start, true)
 	if ids.is_empty():
 		return out
 	out.append(Vector3(from.x, estimated_height(from.x, from.z, from.y), from.z))
-	var last_y := out[0].y
+	if start != fc:
+		out.append(_point(start, out[0].y))
+	var last_y := out[out.size() - 1].y
 	for k in range(1, ids.size() - 1):
 		if ids[k] - ids[k - 1] != ids[k + 1] - ids[k]:
 			var p := _point(ids[k], last_y)

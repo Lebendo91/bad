@@ -35,6 +35,7 @@ const GESTURE_COOLDOWN := 5.0
 const FOCUS_WINDOW := 20.0       ## s : l'objet regardé ou manipulé reste l'objet d'attention
 ## Échecs moteurs : le geste n'a pas eu lieu, rien n'est appris sur le monde.
 const MOTOR_FAILS := ["trop loin", "occupé", "absent", "pas de cible", "pas de monde", "verbe inconnu"]
+const BODY_REACH := 0.55         ## m : portée d'un geste au-delà du bord de l'objet (contrat §3)
 const FX_SOUND := 1
 const FX_LIGHT := 2
 const FX_SMELL := 3
@@ -104,6 +105,7 @@ var _last_gesture_t := -100.0
 var _last_eval_t := -100.0
 var _last_train_samples := 0
 var _interacted := {}            ## clés d'instances avec lesquelles Lumi a agi
+var _radius_cap := {}            ## clé -> rayon maximal appris d'un « trop loin » du corps
 var _stats := {}
 var _err_log := PackedFloat32Array()
 var _links: Array = []
@@ -276,12 +278,30 @@ func context_vector() -> PackedFloat32Array:
 		"in_water": bool(proprio.get("in_water", false)), "near_water": _near_water(p, 1.6), "night": night() > 0.5})
 
 
-## Rayon horizontal estimé d'un objet d'après sa taille apparente (perçue, bruitée).
+## Rayon horizontal estimé d'un objet d'après son apparence perçue (bruitée). La taille apparente
+## est l'étendue de l'objet, sauf pour une chose dressée et mince (allongée et pas du tout plate :
+## tronc, tige, poteau) dont elle est surtout la hauteur. Plafonné par ce que le corps a appris
+## (« trop loin » à telle distance).
 func target_radius(key: String) -> float:
 	var f: PackedFloat32Array = beliefs.instance(key).get("features", PackedFloat32Array())
-	if f.size() < Features.APPEARANCE_DIM:
-		return 0.1
-	return clampf(Features.denormalize_size(f[6]) * 0.3, 0.03, 1.0)
+	var r := 0.1
+	if f.size() >= Features.APPEARANCE_DIM:
+		var upright := clampf((f[8] - 0.4) / 0.15, 0.0, 1.0) * clampf((0.2 - f[9]) / 0.1, 0.0, 1.0)
+		r = Features.denormalize_size(f[6]) * lerpf(0.85, 0.13, upright)
+	if _radius_cap.has(key):
+		r = minf(r, float(_radius_cap[key]))
+	return clampf(r, 0.03, 2.5)
+
+
+## Le corps a répondu « trop loin » : l'objet est plus petit qu'estimé (ou a bougé).
+func _learn_too_far(key: String) -> void:
+	var inst := beliefs.instance(key)
+	if key == "" or inst.is_empty():
+		return
+	var here := self_pos()
+	var p: Vector3 = inst["pos"]
+	var d := Vector2(p.x - here.x, p.z - here.z).length()
+	_radius_cap[key] = maxf(minf(target_radius(key), d - BODY_REACH - 0.08), 0.03)
 
 
 func knows_water() -> bool:
@@ -776,6 +796,15 @@ func start_action(o: Option, st: Dictionary) -> String:
 		ent = world.entity_by_key(key) if world != null and world.has_method("entity_by_key") else null
 		if ent == null:
 			return "disparu"
+		# Pas de geste à l'aveugle : un objet à portée de main est toujours perçu (vu ou touché).
+		var tinst := beliefs.instance(key)
+		if not tinst.is_empty():
+			if not bool(tinst.get("visible", false)):
+				return "je ne le vois plus"
+			var tp: Vector3 = tinst["pos"]
+			var here := self_pos()
+			if Vector2(tp.x - here.x, tp.z - here.z).length() > BODY_REACH + target_radius(key) + 0.1:
+				return "trop loin"
 	var subject := key
 	if verb in ["drop", "throw", "fill"]:
 		subject = held_key()
@@ -819,6 +848,9 @@ func _learn_action(o: Option, verb: String, subject: String, res: Dictionary, ct
 	_stats["actions"] += 1
 	if fail in MOTOR_FAILS or v.size() != WorldRules_FX_COUNT():
 		_stats["motor_fails"] += 1
+		if fail == "trop loin":
+			_stats["too_far"] += 1
+			_learn_too_far(subject)
 		return
 	if fail != "":
 		_stats["world_fails"] += 1
@@ -1376,7 +1408,7 @@ func _habits_from_episodes() -> void:
 func _reset_stats() -> void:
 	_stats = {"decisions": 0, "evaluations": 0, "switches": 0, "interruptions": 0, "options_started": 0,
 		"by_type": {}, "outcomes": {}, "actions": 0, "motor_fails": 0, "world_fails": 0, "jumps": 0, "jump_success": 0,
-		"distance": 0.0, "reward_sum": 0.0, "model_updates": 0, "trainings": 0, "nav_direct": 0}
+		"too_far": 0, "distance": 0.0, "reward_sum": 0.0, "model_updates": 0, "trainings": 0, "nav_direct": 0}
 	for k in ["frame", "perception", "decision", "generate", "frontier"]:
 		_stats[k + "_us"] = 0
 		_stats[k + "_n"] = 0

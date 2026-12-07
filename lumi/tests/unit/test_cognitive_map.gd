@@ -129,6 +129,32 @@ func run() -> void:
 	c.visit(Vector3(0.5, 0, 0.5))
 	check(c.visits_at(Vector3(0.5, 0, 0.5)) == 2 and c.last_visit_at(Vector3(0.5, 0, 0.5)) == _t[0], "visites comptées à l'entrée dans la cellule")
 
+	# 5 bis) Ne jamais s'enfermer : la cellule où se tient Lumi n'est jamais marquée solide, une
+	# marque est effacée quand il traverse la cellule, un départ marqué part de la cellule libre voisine.
+	var k := _map()
+	_fill(k, -10, -10, 10, 10)
+	k.visit(Vector3(0.5, 0, 0.5))
+	k.mark_blocked(Vector3(0.9, 0, 0.2), "objet")
+	k.observe_obstacle(0.2, 0.8, 0.3, 1.2)
+	check(not k.is_solid(Vector3(0.5, 0, 0.5)), "blocage et obstacle dans la cellule de Lumi : jamais solide")
+	k.mark_blocked(Vector3(3.5, 0, 0.5), "objet")
+	k.observe_obstacle(4.5, 0.5, 0.3, 1.2)
+	check(k.is_solid(Vector3(3.5, 0, 0.5)) and k.is_solid(Vector3(4.5, 0, 0.5)), "ailleurs, blocage et obstacle restent solides")
+	k.visit(Vector3(3.5, 0, 0.5))
+	k.visit(Vector3(4.5, 0, 0.5))
+	check(not k.is_solid(Vector3(3.5, 0, 0.5)) and not k.is_solid(Vector3(4.5, 0, 0.5)) and k.bump_reason(Vector3(3.5, 0, 0.5)) == "",
+		"cellules traversées : blocage effacé, obstacle affaibli")
+	k.visit(Vector3(-5.5, 0, -5.5))
+	k.observe_obstacle(4.5, 0.5, 0.3, 1.2)
+	check(k.is_solid(Vector3(4.5, 0, 0.5)), "une nouvelle preuve d'obstacle rétablit la marque")
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			k.mark_blocked(Vector3(-4.5 + dx, 0, 5.5 + dz), "objet")
+	var esc := k.plan(Vector3(-4.5, 0.3, 5.5), Vector3(5.5, 0.3, 5.5))
+	check(k.is_solid(Vector3(-4.5, 0, 5.5)) and not esc.is_empty(), "départ enfermé (cellule et 8 voisines marquées) : un chemin existe")
+	check(esc.size() >= 3 and not k.is_solid(esc[1]) and _count_along(esc.slice(1), func(p: Vector3) -> bool: return k.is_solid(p)) == 0,
+		"le chemin passe par la cellule libre la plus proche puis n'entre dans aucune cellule solide")
+
 	# 6) Sérialisation : aller-retour identique (en mémoire et via JSON).
 	c.mark_blocked(Vector3(8.5, 0, 8.5), "mur")
 	var d1 := c.to_dict()

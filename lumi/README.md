@@ -131,7 +131,26 @@ tests/run_tests.sh db         # seulement ceux dont le nom contient « db »
 
 ## Limites connues
 
-LIMITES
+- **Performances sur l'Iris Xe non mesurées** : les mesures de la version 0.1.0 ont été faites
+  sans GPU (rendu logiciel) ; la fluidité sur le PC cible reste à vérifier (procédure dans le
+  [rapport de performances](docs/reports/performances.md)).
+- **Exécutable Windows préparé sous Linux** : contenu et dépendances vérifiés, mais pas encore
+  lancé sous Windows ; il n'est pas signé (avertissement SmartScreen).
+- **Modèle de langage non essayé** dans l'environnement de préparation (aucun modèle installé) :
+  temps et qualité des réponses non mesurés. Un petit modèle peut se tromper ou mal accorder ;
+  Lumi ne lui confie que la formulation.
+- **La mémoire grossit sans limite** : les expériences ne sont jamais élaguées (CROISSANCE).
+- **Fermeture brutale** (plantage, fin de tâche) : les expériences et le journal sont écrits
+  toutes les 5 s, mais l'état complet (pose, esprit, monde) peut revenir jusqu'à 120 s en arrière.
+  Une coupure de courant peut perdre les toutes dernières écritures (SQLite en mode WAL,
+  `synchronous = NORMAL`) sans abîmer la base ; ce cas n'a pas été essayé.
+- **Vie hors ligne simplifiée** : 7 jours au plus, Lumi ne se déplace pas pendant l'absence et
+  n'apprend rien.
+- **Réglages par fichier** seulement (`settings.cfg`, aucun écran de réglages) ;
+  `graphics/show_fps` n'a encore aucun effet.
+- **Français uniquement** (interface, compréhension, réponses).
+- La base n'est pas chiffrée ; rien n'empêche d'ouvrir Lumi deux fois en même temps : à éviter,
+  les deux fenêtres écriraient dans la même mémoire.
 
 ## Documentation
 

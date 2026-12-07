@@ -230,9 +230,23 @@ func request_quit() -> bool:
 		ok = persistence.shutdown()
 	elif store != null:
 		store.close()
+	_silence_audio()
 	if quit_on_close:
 		get_tree().quit()
 	return ok
+
+
+## Un lecteur audio libéré en pleine lecture laisse son flux et sa lecture au serveur audio
+## (fuites ObjectDB à la sortie) : plus rien ne relance de son, tout est arrêté, et le fil audio
+## a le temps de relâcher ses lectures (deux cycles de mixage) avant la fin du processus.
+func _silence_audio() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED
+	var players: Array[Node] = find_children("*", "AudioStreamPlayer", true, false)
+	players.append_array(find_children("*", "AudioStreamPlayer3D", true, false))
+	for p in players:
+		p.stop()
+	if not players.is_empty():
+		OS.delay_msec(60)
 
 
 func _show_loading() -> void:

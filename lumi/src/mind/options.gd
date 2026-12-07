@@ -85,7 +85,7 @@ static func explore(frontier: Vector3) -> Option:
 static func investigate(key: String, label: String) -> Option:
 	var o := make("investigate", "examiner " + label)
 	o.target_key = key
-	o.steps = [{"do": "nav", "key": key, "stop": 0.5, "pace": "walk"}, {"do": "act", "verb": "look", "key": key, "experiment": true},
+	o.steps = [{"do": "nav", "key": key, "stop": 0.3, "pace": "walk"}, {"do": "act", "verb": "look", "key": key, "experiment": true},
 		{"do": "act", "verb": "sniff", "key": key, "optional": true}]
 	o.max_duration = 60.0
 	return o
@@ -121,7 +121,7 @@ static func rest(p: Vector3, seat_key := "", seconds := 25.0) -> Option:
 	o.pos = p
 	if seat_key != "":
 		o.target_key = seat_key
-		o.steps = [{"do": "nav", "key": seat_key, "stop": 0.45, "pace": "walk"},
+		o.steps = [{"do": "nav", "key": seat_key, "stop": 0.3, "pace": "walk"},
 			{"do": "act", "verb": "sit_on", "key": seat_key, "optional": true}, {"do": "rest", "s": seconds, "pose": "keep"}]
 	else:
 		if p != Vector3.INF:
@@ -314,6 +314,8 @@ func _begin(m, st: Dictionary, t: float) -> int:
 			var r2: String = m.start_action(self, st)
 			if r2 != "":
 				_waiting = false
+				if r2 == "trop loin" and _approach_again(st):
+					return _STAY
 				fail_reason = r2
 				return _NEXT if st.get("optional", false) else _FAIL
 			return _STAY
@@ -410,11 +412,7 @@ func _tick(m, st: Dictionary, t: float) -> int:
 					return _FAIL
 				return _STAY
 			var f := str(_act_result.get("fail", ""))
-			if f == "trop loin" and int(st.get("_tries", 0)) < 2 and str(st.get("key", "")) != "":
-				# Moyens-fins : se rapprocher puis réessayer le geste.
-				st["_tries"] = int(st.get("_tries", 0)) + 1
-				steps.insert(step_i, {"do": "nav", "key": st["key"], "stop": 0.1, "pace": "walk"})
-				_started = false
+			if f == "trop loin" and _approach_again(st):
 				return _STAY
 			# L'expérience elle-même a eu lieu : une réponse du monde (« immobile », « pas comestible »)
 			# est un résultat appris, pas un échec ; un sous-but raté (prendre, remplir) arrête la chaîne.
@@ -452,6 +450,16 @@ func _tick(m, st: Dictionary, t: float) -> int:
 				return _NEXT
 			return _STAY
 	return _NEXT if elapsed >= float(st.get("s", 1.0)) else _STAY
+
+
+## Moyens-fins : se rapprocher (rayon de l'objet revu par l'esprit) puis réessayer le geste.
+func _approach_again(st: Dictionary) -> bool:
+	if int(st.get("_tries", 0)) >= 2 or str(st.get("key", "")) == "":
+		return false
+	st["_tries"] = int(st.get("_tries", 0)) + 1
+	steps.insert(step_i, {"do": "nav", "key": st["key"], "stop": 0.1, "pace": "walk"})
+	_started = false
+	return true
 
 
 func _goal(m, st: Dictionary) -> Vector3:

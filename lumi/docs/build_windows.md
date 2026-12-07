@@ -89,4 +89,17 @@ gérant OpenGL 3.3 (c'est le cas de l'Iris Xe avec les pilotes Intel à jour).
 
 ## 7. Vérifications faites lors de la préparation de la version 0.1.0
 
-VERIFICATIONS
+Faites le 7 décembre 2026, sous Linux, avec un modèle d'export **compilé depuis les sources** de
+Godot 4.7.2 (MinGW-w64, GCC 13 : `scons platform=windows target=template_release arch=x86_64
+use_mingw=yes angle=no vulkan=no d3d12=no accesskit=no`). Les modèles officiels conviennent aussi :
+ils contiennent en plus Vulkan et Direct3D 12, inutilisés par le rendu Compatibilité.
+
+| Vérification | Résultat |
+|---|---|
+| Export en ligne de commande (après `--import`) | réussi en 4 s, sans erreur ni avertissement |
+| `Lumi.exe` | 82,3 Mo, PE32+ x86-64, sous-système « Windows GUI » ; données du jeu intégrées : 0,74 Mo (paquet en fin de fichier, signature `GDPC`) |
+| `libgdsqlite.windows.template_release.x86_64.dll` | 3,2 Mo, copiée à côté de l'exe par l'export |
+| Contenu du paquet | scripts compilés présents (`.gdc`, `main.tscn`, extension SQLite) ; aucun chemin de `tests/`, `docs/`, `tools/preview_*`, `tools/measure_*`, `scenes/preview_*` |
+| Dépendances de `Lumi.exe` (`x86_64-w64-mingw32-objdump -p`) | uniquement des bibliothèques de Windows : ADVAPI32, AVRT, CRYPT32, DWrite, GDI32, HID, IMM32, IPHLPAPI, KERNEL32, OLEAUT32, SHCORE, SHELL32, SHLWAPI, USER32, WINMM, WS2_32, WSOCK32, bcrypt, dwmapi, msvcrt, ntdll, ole32 et trois ensembles `api-ms-win-*` de Windows 10 ; aucune DLL tierce (bibliothèques MinGW liées statiquement) |
+| Dépendances de la DLL SQLite | KERNEL32, msvcrt |
+| Lancement sous Windows | **non vérifié** : ni Windows ni Wine dans l'environnement de préparation. À faire sur le PC cible : premier lancement, discussion, F1, fermeture puis relance (les souvenirs sont restaurés), présence de `%APPDATA%\Lumi\lumi\lumi.db` |
