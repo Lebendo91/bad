@@ -97,6 +97,17 @@ function Get-Json([string]$Url) {
     return Invoke-RestMethod -Uri $Url -UseBasicParsing -UserAgent $UserAgent -TimeoutSec 60
 }
 
+function Find-WinAsset($Release, $Patterns) {
+    $assets = Get-Prop $Release 'assets'
+    if ($null -eq $assets) { return $null }
+    foreach ($p in $Patterns) {
+        foreach ($a in $assets) {
+            if ([string](Get-Prop $a 'name') -match $p) { return $a }
+        }
+    }
+    return $null
+}
+
 function Assert-FreeSpace([string]$Path, [double]$Needed) {
     try { $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace } catch { return }
     if ($free -lt $Needed) {
@@ -191,19 +202,25 @@ function Install-Server {
     if ($arch -eq 'ARM64') { $patterns = @('bin-win-cpu-arm64\.zip$') }
     elseif ($arch -ne 'AMD64') { Stop-Setup "Windows 64 bits requis (processeur : $arch)." }
 
-    $api = "https://api.github.com/repos/$LlamaRepo/releases/latest"
-    if ($LlamaTag -ne 'latest') { $api = "https://api.github.com/repos/$LlamaRepo/releases/tags/$LlamaTag" }
-    try { $release = Get-Json $api } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message)" }
-    $tag = [string](Get-Prop $release 'tag_name')
-    $assets = Get-Prop $release 'assets'
+    # La « dernière version » de GitHub peut ne pas contenir d'archive Windows (étiquette sans binaire) :
+    # on parcourt les versions récentes jusqu'à en trouver une qui en a une.
+    $release = $null
     $asset = $null
-    foreach ($p in $patterns) {
-        foreach ($a in $assets) {
-            if ([string](Get-Prop $a 'name') -match $p) { $asset = $a; break }
+    if ($LlamaTag -ne 'latest') {
+        $api = "https://api.github.com/repos/$LlamaRepo/releases/tags/$LlamaTag"
+        try { $release = Get-Json $api } catch { Stop-Setup "impossible de lire la version $LlamaTag de llama.cpp ($api) : $($_.Exception.Message)" }
+        $asset = Find-WinAsset $release $patterns
+    } else {
+        $api = "https://api.github.com/repos/$LlamaRepo/releases?per_page=30"
+        try { $list = @(Get-Json $api) } catch { Stop-Setup "impossible de lire les versions de llama.cpp ($api) : $($_.Exception.Message)" }
+        foreach ($r in $list) {
+            if ([bool](Get-Prop $r 'draft')) { continue }
+            $found = Find-WinAsset $r $patterns
+            if ($null -ne $found) { $release = $r; $asset = $found; break }
         }
-        if ($null -ne $asset) { break }
     }
-    if ($null -eq $asset) { Stop-Setup "aucune archive Windows CPU dans la version $tag de llama.cpp : essayez une autre version avec -LlamaTag." }
+    $tag = [string](Get-Prop $release 'tag_name')
+    if ($null -eq $asset) { Stop-Setup "aucune archive Windows CPU trouvée dans les versions récentes de llama.cpp : essayez une version précise avec -LlamaTag (étiquette de la forme bNNNN, voir github.com/$LlamaRepo/releases)." }
     $name = [string]$asset.name
     $url = [string]$asset.browser_download_url
     if (-not $url.StartsWith("https://github.com/$LlamaRepo/releases/download/")) { Stop-Setup "adresse de téléchargement inattendue : $url" }
