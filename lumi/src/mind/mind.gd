@@ -25,9 +25,10 @@ const AFFECT_DT := 0.2
 const DECISION_DT := 1.0
 const MIN_COMMIT := 2.5          ## s avant de remettre en cause une option (hors urgence)
 const SWITCH_MARGIN := 0.3       ## une autre option doit faire mieux d'autant pour interrompre
+const RUNNING_EVAL_DT := 2.0     ## s entre deux réévaluations d'une option en cours
 const SALIENT := 0.72            ## saillance d'un événement qui provoque une décision immédiate
-const TRAIN_EVERY := 5.0
-const TRAIN_STEPS := 48
+const TRAIN_EVERY := 4.0
+const TRAIN_STEPS := 64
 const METRIC_EVERY := 60.0
 const TAU_UNIT := 10.0           ## s : unité de durée du Q-learning SMDP
 const GESTURE_COOLDOWN := 5.0
@@ -100,6 +101,7 @@ var _moments: Array = []         ## [{t, text}]
 var _name_gender := {}           ## concept -> "f" | "m"
 var _last_pos := Vector3.INF
 var _last_gesture_t := -100.0
+var _last_eval_t := -100.0
 var _last_train_samples := 0
 var _interacted := {}            ## clés d'instances avec lesquelles Lumi a agi
 var _stats := {}
@@ -206,6 +208,8 @@ func _process(delta: float) -> void:
 		_decide_now = false
 		_decide()
 		_acc_stat("decision", Time.get_ticks_usec() - td)
+	elif now() - _frontier_t > 8.0 and _acc_d > 0.4 and _acc_d < 0.6:
+		_refresh_frontiers()
 	if _acc_train >= TRAIN_EVERY:
 		_acc_train = 0.0
 		_maybe_train()
@@ -277,7 +281,7 @@ func target_radius(key: String) -> float:
 	var f: PackedFloat32Array = beliefs.instance(key).get("features", PackedFloat32Array())
 	if f.size() < Features.APPEARANCE_DIM:
 		return 0.1
-	return clampf(Features.denormalize_size(f[6]) * 0.35, 0.03, 1.0)
+	return clampf(Features.denormalize_size(f[6]) * 0.3, 0.03, 1.0)
 
 
 func knows_water() -> bool:
@@ -316,12 +320,19 @@ func owner_point() -> Vector3:
 
 func frontier_points(n: int) -> Array:
 	var t := now()
-	if t - _frontier_t > 4.0 or _frontier_cache.is_empty():
-		_frontier_t = t
-		_frontier_cache = []
-		for c in beliefs.map.frontier_clusters(self_pos(), 6):
-			_frontier_cache.append({"pos": c["pos"], "gain": clampf(float(c.get("gain", 10.0)) / 30.0, 0.1, 1.0)})
+	if _frontier_cache.is_empty() and t - _frontier_t > 1.0:
+		_refresh_frontiers()
 	return _frontier_cache.slice(0, n)
+
+
+## Frontières de la carte (coûteux : ≈ 2-3 ms) recalculées toutes les 8 s, hors des images de décision.
+func _refresh_frontiers() -> void:
+	var tf := Time.get_ticks_usec()
+	_frontier_t = now()
+	_frontier_cache = []
+	for c in beliefs.map.frontier_clusters(self_pos(), 6):
+		_frontier_cache.append({"pos": c["pos"], "gain": clampf(float(c.get("gain", 10.0)) / 30.0, 0.1, 1.0)})
+	_acc_stat("frontier", Time.get_ticks_usec() - tf)
 
 
 func favorite_place(here: Vector3) -> Dictionary:
@@ -389,8 +400,14 @@ func _decide() -> void:
 			return
 		if t - current.t_start < MIN_COMMIT and _salience < SALIENT and req.is_empty():
 			return
+		# Réévaluation d'une option en cours : toutes les 2 s (coût), tout de suite si urgence.
+		if t - _last_eval_t < RUNNING_EVAL_DT and _salience < SALIENT and req.is_empty():
+			return
+	_last_eval_t = t
 	var s := _state(t)
+	var tg := Time.get_ticks_usec()
 	var cands := decision.generate(self)
+	_acc_stat("generate", Time.get_ticks_usec() - tg)
 	if running:
 		var sig := current.signature()
 		cands = cands.filter(func(o: Option) -> bool: return o.signature() != sig)
@@ -611,7 +628,9 @@ func _place_here() -> String:
 func option_for_request(type: String) -> Option:
 	match type:
 		"come_here":
-			return Option.social(true)
+			var op := owner_point()
+			var far := op != Vector3.INF and Vector2(op.x - self_pos().x, op.z - self_pos().z).length() > 4.0
+			return Option.social(far, 3.0)
 		"look":
 			var o := Option.social(false)
 			o.label_fr = "te regarder"
@@ -626,7 +645,7 @@ func option_for_request(type: String) -> Option:
 				var pp: Vector3 = inst["pos"]
 				if semantic.climbable(int(inst["concept_id"])) > 0.0 and Vector2(pp.x - self_pos().x, pp.z - self_pos().z).length() < 12.0:
 					return Option.jump_onto(inst["key"], label_one(inst))
-			var so := Option.social(true)
+			var so := Option.social(false)
 			so.label_fr = "jouer avec toi"
 			so.steps.insert(so.steps.size() - 1, {"do": "gesture", "name": "happy_bounce", "s": 1.4})
 			return so
@@ -684,8 +703,26 @@ func start_nav(o: Option, goal: Vector3, stop: float, pace: String) -> String:
 		return "near"
 	var path := plan_path(here, goal, stop)
 	if path.is_empty():
+		# La carte apprise ne connaît pas de passage (cellules heurtées tout autour, par exemple) :
+		# on avance directement (évitement local du corps) d'au plus 4 m, puis on refera un plan.
+		_stats["nav_direct"] += 1
+		var to := goal - here
+		to.y = 0.0
+		var dist := to.length()
+		var sub := goal if dist < 4.0 else here + to / dist * 4.0
+		o.current_step()["_eta"] = 10.0
+		start_direct(o, sub, stop if dist < 4.0 else 0.3)
+		return ""
+	var length := CognitiveMap.path_length(PackedVector3Array([here]) + path)
+	var end := path[path.size() - 1]
+	if length < 0.3 and Vector2(goal.x - end.x, goal.z - end.z).length() > stop + 0.6:
+		# La carte ne permet pas d'approcher davantage : approche directe si c'est tout près.
+		if Vector2(goal.x - here.x, goal.z - here.z).length() < 3.5:
+			o.current_step()["_eta"] = 8.0
+			o.current_step()["_direct"] = true
+			start_direct(o, goal, stop)
+			return ""
 		return "pas de chemin"
-	var length := CognitiveMap.path_length(path)
 	if pace == "walk":
 		if emotions.get_level("excitement") > 0.55 and length > 5.0 and needs.energy > 0.4:
 			pace = "run"
@@ -695,6 +732,11 @@ func start_nav(o: Option, goal: Vector3, stop: float, pace: String) -> String:
 	o.current_step()["_eta"] = length / speed * 2.5 + 6.0
 	creature.follow_path(path, pace)
 	return ""
+
+
+## Dernière approche, directe (évitement local du corps), pour un objet au bord d'une zone solide.
+func start_direct(_o: Option, goal: Vector3, stop: float) -> void:
+	creature.go_to(goal, "walk", maxf(stop, 0.2))
 
 
 ## Chemin de la carte apprise, raccourci pour s'arrêter à `stop` mètres du but.
@@ -1112,7 +1154,7 @@ func _scan_water(count: int) -> void:
 func _maybe_train() -> void:
 	if effects.is_training():
 		return
-	if effects.samples_seen - _last_train_samples < 3:
+	if effects.samples_seen - _last_train_samples < 2:
 		return
 	_last_train_samples = effects.samples_seen
 	if effects.train_async(TRAIN_STEPS):
@@ -1334,8 +1376,8 @@ func _habits_from_episodes() -> void:
 func _reset_stats() -> void:
 	_stats = {"decisions": 0, "evaluations": 0, "switches": 0, "interruptions": 0, "options_started": 0,
 		"by_type": {}, "outcomes": {}, "actions": 0, "motor_fails": 0, "world_fails": 0, "jumps": 0, "jump_success": 0,
-		"distance": 0.0, "reward_sum": 0.0, "model_updates": 0, "trainings": 0}
-	for k in ["frame", "perception", "decision"]:
+		"distance": 0.0, "reward_sum": 0.0, "model_updates": 0, "trainings": 0, "nav_direct": 0}
+	for k in ["frame", "perception", "decision", "generate", "frontier"]:
 		_stats[k + "_us"] = 0
 		_stats[k + "_n"] = 0
 		_stats[k + "_max_us"] = 0
@@ -1353,6 +1395,9 @@ func stats() -> Dictionary:
 	out["mean_perception_ms"] = float(_stats["perception_us"]) / maxf(float(_stats["perception_n"]), 1.0) / 1000.0
 	out["mean_decision_ms"] = float(_stats["decision_us"]) / maxf(float(_stats["decision_n"]), 1.0) / 1000.0
 	out["max_decision_ms"] = float(_stats["decision_max_us"]) / 1000.0
+	for k in ["generate", "frontier"]:
+		out["mean_%s_ms" % k] = float(_stats[k + "_us"]) / maxf(float(_stats[k + "_n"]), 1.0) / 1000.0
+		out["max_%s_ms" % k] = float(_stats[k + "_max_us"]) / 1000.0
 	out["types"] = (_stats["by_type"] as Dictionary).size()
 	out["interacted"] = _interacted.size()
 	out["errors"] = _err_log.duplicate()

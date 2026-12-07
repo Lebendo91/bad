@@ -86,6 +86,7 @@ func run() -> void:
 		% [e1, e2, errs.size(), s["trainings"]])
 	print("  coût de l'esprit par image : moyenne %.3f ms, max %.2f ms ; perception %.3f ms/tick ; décision %.3f ms (max %.2f ms) ; cache %s"
 		% [s["mean_frame_ms"], s["max_frame_ms"], s["mean_perception_ms"], s["mean_decision_ms"], s["max_decision_ms"], s["cache"]])
+	print("  génération %.3f ms (max %.2f) ; frontières %.3f ms (max %.2f)" % [s["mean_generate_ms"], s["max_generate_ms"], s["mean_frontier_ms"], s["max_frontier_ms"]])
 	var snap: Dictionary = mind.get_snapshot()
 	print("  instantané : activité %s ; découvertes %s" % [snap.get("activity"), snap.get("recent_discoveries")])
 	print("  moments : %s" % [snap.get("recent_events")])
@@ -98,6 +99,20 @@ func run() -> void:
 	check(errs.size() >= 20 and e2 < e1, "l'erreur de prédiction des effets baisse entre les deux moitiés")
 	check(float(s["mean_frame_ms"]) < 2.0, "temps moyen de l'esprit par image < 2 ms")
 	check(not store.recent_episodes(5).is_empty() and not store.experiences_for("", -1, 5).is_empty(), "épisodes et expériences en mémoire")
+	# Dialogue : un nom appris pour l'objet d'attention, une requête du propriétaire.
+	var focus: String = mind.held_key() if mind.held_key() != "" else mind.beliefs.focus_key
+	mind.beliefs.set_focus(focus)
+	var taught: Dictionary = mind.on_owner_message("c'est une pomme", {"intent": "teach_name", "intents": ["teach_name"],
+		"name": "pomme", "slots": {"name": "pomme", "article": "une"}, "sentiment": 0.2}).get("taught", {})
+	check(bool(taught.get("ok", false)) and "pomme" in mind.get_snapshot()["known_names"], "nom appris pour l'objet d'attention (%s)" % [taught])
+	mind.on_owner_message("viens ici !", {"intent": "come_here", "intents": ["come_here"], "sentiment": 0.3})
+	var got := false
+	for k in 600:
+		await process_frame
+		if mind.current != null and mind.current.request == "come_here":
+			got = true
+			break
+	check(got, "requête « viens » prise en compte : %s" % [mind.get_snapshot().get("reason", "")])
 	# Sauvegarde puis relecture par un nouvel esprit.
 	check(mind.save_to_store(), "état de l'esprit sauvegardé")
 	var probe := PackedFloat32Array()
@@ -116,6 +131,7 @@ func run() -> void:
 	mind2.setup(world, creature, store)
 	var after: PackedFloat32Array = mind2.effects.predict(probe)["mean"]
 	check(mind2.beliefs.concepts.size() == n_concepts and after == before, "relecture : concepts et modèle d'effets identiques")
+	check(mind2.beliefs.concepts.id_by_name("pomme") >= 0, "relecture : le nom appris est retrouvé")
 	mind2.teardown()
 	OS.remove_logger(catcher)
 	mind.queue_free()

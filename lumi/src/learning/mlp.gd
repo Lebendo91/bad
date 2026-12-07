@@ -412,12 +412,12 @@ static func from_dict(d: Dictionary) -> Mlp:
 
 ## Réels 32 bits -> texte base64 (exact et compact, compatible JSON).
 static func encode_floats(a: PackedFloat32Array) -> String:
-	return Marshalls.raw_to_base64(a.to_byte_array())
+	return "" if a.is_empty() else Marshalls.raw_to_base64(a.to_byte_array())
 
 
 static func decode_floats(v: Variant) -> PackedFloat32Array:
 	if v is String:
-		return Marshalls.base64_to_raw(v).to_float32_array()
+		return PackedFloat32Array() if v == "" else Marshalls.base64_to_raw(v).to_float32_array()
 	if v is Array or v is PackedFloat32Array or v is PackedFloat64Array:
 		return PackedFloat32Array(v)
 	return PackedFloat32Array()

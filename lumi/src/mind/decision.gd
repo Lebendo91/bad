@@ -20,8 +20,8 @@ const TASTE := 4
 const SMELL := 3
 const WET := 8
 const ACHIEVED := 9
-const BASE := {"explore": 0.2, "investigate": 0.22, "interact": 0.18, "eat": 0.0, "rest": -0.05,
-	"sleep": -0.35, "go_place": -0.05, "jump_onto": 0.08, "social": -0.02, "idle": 0.02}
+const BASE := {"explore": 0.12, "investigate": 0.22, "interact": 0.24, "eat": 0.0, "rest": -0.05,
+	"sleep": -0.35, "go_place": 0.0, "jump_onto": 0.08, "social": 0.1, "idle": 0.1}
 const CURIOUS_REASON := {
 	"look": "je voulais le regarder de près", "sniff": "je me demandais quelle odeur ça a",
 	"touch": "je voulais savoir si c'est doux ou dur", "push": "je voulais voir si ça bouge",
@@ -131,7 +131,7 @@ func utility(o: Option, s: Dictionary) -> float:
 	if o.resumed:
 		p["resume"] = 0.2
 	p["habit"] = 0.15 * habit(o.type, float(s.get("hour", 12.0)))
-	p["variety"] = -0.45 * repetition(o.type)
+	p["variety"] = -0.6 * repetition(o.type)
 	p["cost"] = -float(o.feat.get("dist", 0.0)) * (0.012 + 0.04 * fat) - (0.12 * fat if o.type == "jump_onto" else 0.0)
 	if o.request != "":
 		p["request"] = 1.2
@@ -150,7 +150,9 @@ func _relief(o: Option, nd: Needs, em: Emotions, tr: Dictionary, s: Dictionary) 
 		"eat":
 			var nut := float(o.feat.get("pred_nutrition", pred[NUTRITION] if pred.size() > NUTRITION else 0.0))
 			var taste := float(o.feat.get("pred_taste", pred[TASTE] if pred.size() > TASTE else 0.0))
-			return nut * (1.0 - nd.satiety) * 2.5 + taste * 0.25 * (1.0 - 0.5 * nd.satiety) - (0.3 if nd.satiety > 0.9 else 0.0)
+			# Un mauvais goût appris dégoûte plus qu'un bon goût n'attire (aversion).
+			var t_w := 0.5 if taste > 0.0 else 0.9
+			return nut * (1.0 - nd.satiety) * 2.5 + taste * t_w * (1.0 - 0.5 * nd.satiety) - (0.3 if nd.satiety > 0.9 else 0.0)
 		"rest":
 			return (1.0 - nd.energy) * 0.7 + (1.0 - nd.comfort) * 0.4 + fat * 0.3 - 0.15
 		"sleep":
@@ -169,7 +171,7 @@ func _relief(o: Option, nd: Needs, em: Emotions, tr: Dictionary, s: Dictionary) 
 				if o.verb == "sniff":
 					r2 += maxf(pred[SMELL], 0.0) * 0.15
 				if o.verb == "eat":
-					r2 += maxf(pred[TASTE], 0.0) * 0.1 + pred[NUTRITION] * (1.0 - nd.satiety) * 1.5
+					r2 += pred[TASTE] * (0.1 if pred[TASTE] > 0.0 else 0.5) + pred[NUTRITION] * (1.0 - nd.satiety) * 1.5
 				r2 -= maxf(pred[WET], 0.0) * 0.3 * float(tr.get("caution", 0.35))
 				r2 -= 0.1 * (1.0 - clampf(pred[ACHIEVED], 0.0, 1.0))
 			return r2
@@ -489,8 +491,8 @@ func generate(m) -> Array:
 		out.append(fo2)
 	# 7. Le propriétaire (la caméra) et la flânerie.
 	var op: Vector3 = m.owner_point()
-	var so2 := Option.social(op != Vector3.INF and _flat(here, op) > 3.5)
-	so2.feat = {"dist": maxf(_flat(here, op) - 2.2, 0.0) if op != Vector3.INF else 0.0}
+	var so2 := Option.social(op != Vector3.INF and _flat(here, op) > 8.0, 5.0)
+	so2.feat = {"dist": maxf(_flat(here, op) - 5.0, 0.0) if op != Vector3.INF else 0.0}
 	out.append(so2)
 	var gestures := ["stretch", "look_around", "sit", "sniff_air", "yawn"]
 	var idl := Option.idle(gestures[rng.randi_range(0, gestures.size() - 1)])
@@ -516,7 +518,7 @@ func _salient_instances(m, here: Vector3, t: float, n: int, held: String) -> Arr
 			continue
 		var s := float(inst.get("novelty", 0.0)) + (0.3 if inst.get("visible", false) else 0.0) + 0.5 * (1.0 - d / 22.0) + rng.randf() * 0.2
 		if t - float(inst.get("last_interaction", 0.0)) < 20.0:
-			s -= 0.4
+			s -= 0.1   # on peut enchaîner une autre expérience sur le même objet (la lassitude est par région)
 		scored.append([s, inst])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var out := []

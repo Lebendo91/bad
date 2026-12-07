@@ -1029,17 +1029,22 @@ func set_camera_position(p: Vector3, target := Vector3.INF) -> void:
 	var flat := Vector2((l.x - c.x) / r.x, (l.z - c.z) / r.z).length()
 	var hide := flat < 1.0 and l.y < c.y + r.y
 	if not hide and target != Vector3.INF:
+		# Le toit s'efface dès qu'il s'interpose entre la caméra et Lumi, que Lumi soit dessous ou
+		# juste à côté. Rayons agrandis : le maillage déborde des rayons nominaux du dôme.
 		var lt := _nest.node.global_transform.affine_inverse() * target
-		var under := Vector2((lt.x - c.x) / r.x, (lt.z - c.z) / r.z).length() < 1.0 and lt.y < c.y
-		if under and l.y > c.y - PropMeshes.NEST_ROOF_RADII.y * PropMeshes.NEST_ROOF_UNDERSIDE:
-			hide = _segment_hits_ellipsoid(l, lt, c, PropMeshes.NEST_ROOF_RADII)
+		var underside := c.y - PropMeshes.NEST_ROOF_RADII.y * PropMeshes.NEST_ROOF_UNDERSIDE - 0.15
+		hide = _segment_hits_ellipsoid(l, lt, c, r, underside)
 	_roof.visible = not hide
 
 
-static func _segment_hits_ellipsoid(a: Vector3, b: Vector3, c: Vector3, r: Vector3) -> bool:
-	for i in 17:
-		var q := (a.lerp(b, i / 16.0) - c) / r
-		if q.length_squared() < 1.0:
+## Vrai si le segment a→b traverse l'ellipsoïde (centre c, rayons r), en ignorant les points situés
+## sous min_y (le dessous aplati du dôme n'est pas plein).
+static func _segment_hits_ellipsoid(a: Vector3, b: Vector3, c: Vector3, r: Vector3, min_y := -INF) -> bool:
+	for i in 25:
+		var p := a.lerp(b, i / 24.0)
+		if p.y < min_y:
+			continue
+		if ((p - c) / r).length_squared() < 1.0:
 			return true
 	return false
 

@@ -24,6 +24,7 @@ const VERB_FR := {"look": "regarder", "sniff": "renifler", "touch": "toucher", "
 	"sit_on": "m'asseoir sur", "jump_into": "sauter dans", "fill": "remplir", "pour": "verser de l'eau sur"}
 const PLAY_VERBS := ["throw", "push", "shake", "jump_into", "sit_on"]
 const NAV_RETRIES := 2
+const MOTOR_FAILS := ["trop loin", "occupé", "absent", "pas de cible", "disparu", "rien en main", "geste bloqué"]
 const ACT_TIMEOUT := 9.0
 const JUMP_TIMEOUT := 5.0
 
@@ -84,7 +85,7 @@ static func explore(frontier: Vector3) -> Option:
 static func investigate(key: String, label: String) -> Option:
 	var o := make("investigate", "examiner " + label)
 	o.target_key = key
-	o.steps = [{"do": "nav", "key": key, "stop": 0.5, "pace": "walk"}, {"do": "act", "verb": "look", "key": key},
+	o.steps = [{"do": "nav", "key": key, "stop": 0.5, "pace": "walk"}, {"do": "act", "verb": "look", "key": key, "experiment": true},
 		{"do": "act", "verb": "sniff", "key": key, "optional": true}]
 	o.max_duration = 60.0
 	return o
@@ -99,7 +100,7 @@ static func interact(key: String, p_verb: String, label: String, pre: Array = []
 	var act_key := key if not p_verb in ["drop", "throw", "fill"] else ""
 	if act_key != "" and (o.steps.is_empty() or str(o.steps[o.steps.size() - 1].get("do", "")) != "nav"):
 		o.steps.append({"do": "nav", "key": key, "stop": 0.3, "pace": "walk"})
-	o.steps.append({"do": "act", "verb": p_verb, "key": act_key, "params": params})
+	o.steps.append({"do": "act", "verb": p_verb, "key": act_key, "params": params, "experiment": true})
 	o.steps.append({"do": "observe", "key": key, "s": 1.2})
 	o.max_duration = 120.0
 	return o
@@ -160,10 +161,12 @@ static func jump_onto(key: String, label: String) -> Option:
 	return o
 
 
-static func social(approach: bool) -> Option:
+## Le propriétaire est « hors du monde » : on s'approche de la caméra jusqu'à `stop` mètres
+## (elle suit Lumi), puis on la regarde et on fait signe.
+static func social(approach: bool, stop := 4.0) -> Option:
 	var o := make("social", "venir vers toi" if approach else "te faire signe")
 	if approach:
-		o.steps.append({"do": "nav", "owner": true, "stop": 2.2, "pace": "walk"})
+		o.steps.append({"do": "nav", "owner": true, "stop": stop, "pace": "walk"})
 	o.steps.append({"do": "face_owner", "s": 1.5})
 	o.steps.append({"do": "gesture", "name": "wave", "s": 1.6})
 	o.steps.append({"do": "face_owner", "s": 2.0})
@@ -363,6 +366,10 @@ func _tick(m, st: Dictionary, t: float) -> int:
 				if t > _deadline:
 					_waiting = false
 					m.creature.stop()
+					if int(st.get("_tries", 0)) < NAV_RETRIES:
+						st["_tries"] = int(st.get("_tries", 0)) + 1
+						_started = false
+						return _STAY
 					fail_reason = "trop long"
 					return _FAIL
 				# La cible a bougé : on refait le plan (au plus deux fois).
@@ -378,8 +385,17 @@ func _tick(m, st: Dictionary, t: float) -> int:
 				return _STAY
 			var here: Vector3 = m.self_pos()
 			var goal := _goal(m, st)
-			if goal != Vector3.INF and _flat(here, goal) <= float(st.get("_stop", st.get("stop", 0.5))) + 0.35:
+			var stop := float(st.get("_stop", st.get("stop", 0.5)))
+			if goal != Vector3.INF and _flat(here, goal) <= stop + 0.1:
 				return _NEXT
+			# Fin du plan (cellule libre la plus proche d'un objet « solide ») : approche directe.
+			if goal != Vector3.INF and not st.get("_direct", false) and _flat(here, goal) < 3.5:
+				st["_direct"] = true
+				_arrival = {}
+				_waiting = true
+				_deadline = t + 8.0
+				m.start_direct(self, goal, stop)
+				return _STAY
 			if int(st.get("_tries", 0)) < NAV_RETRIES:
 				st["_tries"] = int(st.get("_tries", 0)) + 1
 				_started = false
@@ -400,7 +416,9 @@ func _tick(m, st: Dictionary, t: float) -> int:
 				steps.insert(step_i, {"do": "nav", "key": st["key"], "stop": 0.1, "pace": "walk"})
 				_started = false
 				return _STAY
-			if f != "" and not st.get("optional", false):
+			# L'expérience elle-même a eu lieu : une réponse du monde (« immobile », « pas comestible »)
+			# est un résultat appris, pas un échec ; un sous-but raté (prendre, remplir) arrête la chaîne.
+			if f != "" and not st.get("optional", false) and not (st.get("experiment", false) and not f in MOTOR_FAILS):
 				fail_reason = f
 				return _FAIL
 			return _NEXT

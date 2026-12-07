@@ -16,7 +16,7 @@ void fragment() {
 	// Légère désaturation et remontée des noirs vers un brun chaud (pigment sur papier).
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(l), softness * 0.5);
-	col = mix(vec3(0.27, 0.22, 0.21), vec3(1.0), col);
+	col = mix(vec3(0.17, 0.14, 0.13), vec3(1.0), col);
 	// Grain du papier (texture de bruit sans raccord).
 	vec2 px = uv / SCREEN_PIXEL_SIZE;
 	float p = texture(paper_tex, px / 512.0).r;

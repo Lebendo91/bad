@@ -160,9 +160,10 @@ func run(t0: float, elapsed: float, mind_state: Dictionary = {}, foods: Array = 
 		res["mind_state"] = ms
 	var summary := _summary(res)
 	res["summary"] = summary
-	episodes.append({"t_start": t0, "t_end": t1, "place": "", "kind": "absence", "summary": summary,
-		"valence": 0.0, "arousal": 0.1, "importance": 0.5, "entities": [], "simulated": true})
-	journal.append({"t": t1, "kind": "resume", "text": summary, "simulated": true})
+	if dur >= STEP:   # une absence de quelques minutes n'encombre pas la mémoire
+		episodes.append({"t_start": t0, "t_end": t1, "place": "", "kind": "absence", "summary": summary,
+			"valence": 0.0, "arousal": 0.1, "importance": 0.5, "entities": [], "simulated": true})
+		journal.append({"t": t1, "kind": "resume", "text": summary, "simulated": true})
 	res["episodes"] = episodes
 	res["journal"] = journal
 	return res

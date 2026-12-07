@@ -33,6 +33,7 @@ class FakeMind extends RefCounted:
 	func nearest_water(_p) -> Vector3: return Vector3.INF
 	func wake_requested() -> bool: return false
 	func target_radius(_k: String) -> float: return 0.0
+	func start_direct(_o, _g: Vector3, _s: float) -> void: pass
 	func begin_sleep() -> void: pass
 	func end_sleep() -> void: pass
 	func start_nav(o, goal: Vector3, _stop: float, _pace: String) -> String:
@@ -52,6 +53,7 @@ func run() -> void:
 	_engagement_and_features()
 	_intention_stack()
 	_option_machine()
+	_learned_taste()
 
 
 func _candidates() -> Array:
@@ -196,3 +198,33 @@ func _option_machine() -> void:
 	o3.update(m, 0.1)
 	check(o3.status == Option.FAILED and o3.fail_reason == "trop long" and "stop" in m.creature.log, "expiration : arrêt du trajet")
 	m.beliefs.time_source = Callable()
+
+
+## M4 : un goût désagréable appris (connaissances sémantiques) réduit le choix « manger ».
+func _learned_taste() -> void:
+	var sem := Semantic.new()
+	var good := PackedFloat32Array()
+	good.resize(10)
+	good[Semantic.NUTRITION] = 0.5
+	var bad := good.duplicate()
+	good[Semantic.TASTE] = 0.6
+	bad[Semantic.TASTE] = -0.8
+	for i in 3:
+		sem.record(1, "eat", good, ["ate"], "")
+		sem.record(2, "eat", bad, ["ate", "yuck"], "")
+	var s := _state(false)
+	(s["needs"] as Needs).satiety = 0.4
+	var d := Decision.new(9)
+	var counts := {1: 0, 2: 0}
+	for i in 300:
+		var cands := []
+		for cid in [1, 2]:
+			var o := Option.eat("k%d" % cid, "x")
+			o.concept_id = cid
+			o.feat = {"dist": 3.0, "pred_nutrition": sem.mean_fx(cid, "eat", Semantic.NUTRITION),
+				"pred_taste": sem.mean_fx(cid, "eat", Semantic.TASTE)}
+			cands.append(o)
+		counts[d.choose(cands, s).concept_id] += 1
+	print("  manger : bon goût appris %d / mauvais goût appris %d" % [counts[1], counts[2]])
+	check(counts[1] > 3 * counts[2], "M4 : le mauvais goût appris réduit le choix de manger ce concept")
+	check("x ont mauvais goût" in sem.facts(2, "x"), "le mauvais goût devient un fait sémantique")
