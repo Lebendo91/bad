@@ -20,6 +20,10 @@ const FORMAT := "lumi.language"
 const VERSION := 1
 const SNAPSHOT_NAME := "language"
 const MAX_LEVEL := 4
+## Lumi sait parler dès le premier jour (niveau 3 : phrases simples) ; ce qui grandit, c'est son
+## monde et son vocabulaire de choses, pas sa grammaire. Les niveaux 0-2 restent pour les tests.
+const FLOOR_LEVEL := 3
+var floor_level := FLOOR_LEVEL   ## réglable (tests, outil d'évaluation)
 const HEARD_TO_KNOW := 2
 ## Seuils des niveaux 0..4 : un premier progrès dès les premiers échanges, puis sur des semaines.
 const LEVEL_WORDS := [0, 6, 30, 100, 250]
@@ -255,7 +259,7 @@ func compute_level() -> int:
 func level() -> int:
 	if level_override >= 0:
 		return clampi(level_override, 0, MAX_LEVEL)
-	return maxi(reached, compute_level())
+	return maxi(floor_level, maxi(reached, compute_level()))
 
 
 func _check_level() -> int:
@@ -357,7 +361,10 @@ func check_reply(text: String, owner_text := "") -> Dictionary:
 		if str(wd["w"]).to_lower() in unknown:
 			bad += 1
 	var ratio := float(bad) / maxf(1.0, float(words.size()))
-	return {"ok": words.size() > 0 and ratio <= float(MAX_UNKNOWN[l]) + 0.0001, "text": t,
+	# Au niveau « parle déjà » les mots courants sont libres : seule l'invention d'un monde est évitée
+	# par les consignes d'honnêteté du prompt, pas par le lexique.
+	var free := l >= FLOOR_LEVEL and level_override < 0 and floor_level >= FLOOR_LEVEL
+	return {"ok": words.size() > 0 and (free or ratio <= float(MAX_UNKNOWN[l]) + 0.0001), "text": t,
 		"unknown": unknown, "ratio": snappedf(ratio, 0.01)}
 
 

@@ -16,6 +16,8 @@ extends Node
 signal option_started(info: Dictionary)
 signal option_finished(info: Dictionary)
 signal moment(kind: String, text: String)
+## Lumi veut poser une question au propriétaire : {kind: "object"|"owner_name", key, label, concept_id}.
+signal wonder(info: Dictionary)
 
 const FORMAT := "lumi.mind"
 const VERSION := 1
@@ -80,6 +82,11 @@ var _clock: Node = null
 var _acc_p := 0.0
 var _acc_a := 0.0
 var _acc_d := 0.0
+var _asked := {}                  ## question ouverte : {kind, key, t} (vide si aucune)
+var _wondered := {}               ## concept_id -> true : déjà demandé pendant cette session
+var _last_wonder_t := -1000.0
+var _last_owner_msg_t := -1000.0
+var _born_t := 0.0
 var _acc_train := 0.0
 var _acc_metric := 0.0
 var _decide_now := false
@@ -139,6 +146,7 @@ func setup(p_world, p_creature, p_store: MemoryStore) -> void:
 	if not loaded:
 		_birth()
 	_last_event_id = beliefs.last_event_id()
+	_born_t = now()
 	_last_pos = self_pos()
 	proprio = creature.get_proprio() if creature != null else {}
 	_ready_ok = true
@@ -197,6 +205,7 @@ func _process(delta: float) -> void:
 		perception.tick(PERCEPTION_DT)
 		_consume_events()
 		_scan_water(1024)
+		_maybe_wonder()
 		_acc_stat("perception", Time.get_ticks_usec() - tp)
 	if _acc_a >= AFFECT_DT:
 		_tick_affect(_acc_a)
@@ -1293,6 +1302,7 @@ func _metrics() -> void:
 ## {request, taught: {ok, name, concept_id, label}, owner_name}.
 func on_owner_message(text: String, intent: Dictionary) -> Dictionary:
 	var t := now()
+	_last_owner_msg_t = t
 	var r := social.on_message(text, intent, t)
 	var out := {"request": str(r["request"]), "owner_name": str(r["owner_name"])}
 	needs.social_contact(float(r["sentiment"]))
@@ -1348,6 +1358,53 @@ func _teach_place(name: String) -> bool:
 
 
 ## Moment noté par un autre module (ex. le dialogue : mot appris, progrès de langage).
+const WONDER_GAP := 60.0         ## s entre deux questions spontanées
+const WONDER_OPEN := 150.0       ## s : une question reste « ouverte » (la réponse l'enseigne)
+
+
+## Question ouverte : "object" ou "owner_name" si Lumi attend une réponse, sinon "".
+func open_question() -> String:
+	if _asked.is_empty() or now() - float(_asked["t"]) > WONDER_OPEN:
+		return ""
+	return str(_asked["kind"])
+
+
+## Curiosité sociale : quand Lumi voit de près une chose qu'elle ne sait pas nommer, ou ne connaît
+## pas encore ton prénom, elle te le demande d'elle-même (une question à la fois, espacées).
+func _maybe_wonder() -> void:
+	var t := now()
+	if _sleeping or t - _last_wonder_t < WONDER_GAP or t - _last_owner_msg_t < 12.0 or open_question() != "":
+		return
+	if t - _born_t > 20.0 and social.owner_name == "" and not _wondered.has(-7):
+		_wondered[-7] = true
+		_ask("owner_name", "", "", -1)
+		return
+	var best := {}
+	var bd := 9.0
+	for inst in beliefs.visible_instances():
+		var cid := int(inst.get("concept_id", -1))
+		if cid < 0 or bool(inst.get("gone", false)) or _wondered.has(beliefs.concepts.resolve(cid)):
+			continue
+		if beliefs.concepts.name_of(beliefs.concepts.resolve(cid)) != "" or int(inst.get("seen_count", 0)) < 2:
+			continue
+		var pp: Vector3 = inst["pos"]
+		var d := Vector2(pp.x - self_pos().x, pp.z - self_pos().z).length()
+		if d < bd and float(inst.get("novelty", 0.0)) > 0.15:
+			bd = d
+			best = inst
+	if not best.is_empty():
+		var cid2 := beliefs.concepts.resolve(int(best["concept_id"]))
+		_wondered[cid2] = true
+		beliefs.set_focus(str(best["key"]))
+		_ask("object", str(best["key"]), label_one(best), cid2)
+
+
+func _ask(kind: String, key: String, label: String, cid: int) -> void:
+	_last_wonder_t = now()
+	_asked = {"kind": kind, "key": key, "t": now()}
+	wonder.emit({"kind": kind, "key": key, "label": label, "concept_id": cid})
+
+
 func note_moment(kind: String, text: String, importance := 0.5) -> void:
 	_note(kind, text, importance)
 
@@ -1356,6 +1413,10 @@ func _teach_name(name: String, article: String) -> Dictionary:
 	var key := held_key()
 	if key == "" and beliefs.focus_key != "" and now() - beliefs.focus_time <= FOCUS_WINDOW:
 		key = beliefs.focus_key
+	if key == "" and open_question() == "object":
+		key = str(_asked["key"])   # tu réponds à ma question : « une pomme »
+	if open_question() == "object":
+		_asked = {}
 	var inst := beliefs.instance(key) if key != "" else {}
 	var cid := int(inst.get("concept_id", -1))
 	if inst.is_empty() or cid < 0:

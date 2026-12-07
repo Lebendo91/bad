@@ -73,7 +73,7 @@ func _test_prompt() -> void:
 
 func _test_budget() -> void:
 	var b := PromptBuilder.new()
-	b.context_tokens = 700
+	b.context_tokens = 960
 	b.max_tokens = 90
 	var mems: Array = []
 	for i in 10:
@@ -85,7 +85,7 @@ func _test_budget() -> void:
 	var total := 0
 	for m in msgs:
 		total += PromptBuilder.estimate_tokens(m["content"]) + PromptBuilder.MESSAGE_OVERHEAD
-	var budget := 700 - 90 - PromptBuilder.SAFETY_MARGIN
+	var budget := 960 - 90 - PromptBuilder.SAFETY_MARGIN
 	check(total <= budget, "prompt dans le budget (%d ≤ %d jetons)" % [total, budget])
 	check(b.last_report["dropped"].size() > 0, "des sections ont été écartées (%s)" % [b.last_report["dropped"]])
 	check(msgs[0]["content"].begins_with(PromptBuilder.RULES), "règles toujours présentes")

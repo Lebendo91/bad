@@ -76,6 +76,8 @@ func setup(p_mind: Object = null, p_store: Object = null, p_memory_provider := C
 	mind = p_mind
 	store = p_store
 	memory_provider = p_memory_provider
+	if mind != null and is_instance_valid(mind) and mind.has_signal("wonder") and not mind.is_connected("wonder", _on_wonder):
+		mind.connect("wonder", _on_wonder)
 	language.load_from(store)
 	language.sync_from_snapshot(_snapshot())
 	if store != null and store.has_method("recent_messages"):
@@ -152,8 +154,51 @@ func _ask_nlu(t: String, last_lumi: String) -> void:
 
 
 ## Le message est compris (par les règles ou le modèle) : mémoire, esprit, lexique, puis réponse.
+## Lumi pose d'elle-même une question (objet inconnu, prénom) : à voix haute, sans attendre.
+func _on_wonder(info: Dictionary) -> void:
+	if not _pending.is_empty() or _speaking:
+		return
+	var label := str(info.get("label", ""))
+	var text := ""
+	if str(info.get("kind", "")) == "owner_name":
+		text = ["Au fait, comment tu t'appelles ?", "Dis-moi, quel est ton prénom ?"][randi() % 2]
+	else:
+		text = ["Oh, %s ! Qu'est-ce que c'est ?", "Dis, %s… tu sais ce que c'est ?",
+			"Regarde, %s ! Ça s'appelle comment ?", "Je vois %s. C'est quoi, ça ?"][randi() % 4] % label
+	_deliver(text, "wonder")
+
+
+## Réponse courte à une question de Lumi (« une pomme », « Paul ») : c'est un nom enseigné.
+func _answer_to_question(nlu: Dictionary, text: String) -> Dictionary:
+	if mind == null or not is_instance_valid(mind) or not mind.has_method("open_question"):
+		return nlu
+	var q := str(mind.call("open_question"))
+	if q == "" or not str(nlu.get("intent", "unknown")) in ["unknown", "chitchat"]:
+		return nlu
+	var ws := Nlu.tokenize(text).filter(func(t: Dictionary) -> bool: return not str(t["t"]).begins_with("|"))
+	if ws.is_empty() or ws.size() > 4 or text.contains("?"):
+		return nlu
+	var words: Array = []
+	for t in ws:
+		if not str(t["t"]) in Nlu.ARTICLES + ["c", "est", "un", "une", "ca", "s", "appelle"]:
+			words.append(text.substr(int(t["s"]), int(t["e"]) - int(t["s"])))
+	if words.is_empty():
+		return nlu
+	var name := " ".join(PackedStringArray(words))
+	var out := nlu.duplicate(true)
+	out["slots"] = {"name": name if q == "owner_name" else name.to_lower(), "article": ""}
+	out["name"] = out["slots"]["name"]
+	out["intent"] = "owner_name" if q == "owner_name" else "teach_name"
+	out["intents"] = [out["intent"]]
+	if q == "owner_name":
+		out["slots"]["name"] = DialogueUtil.capitalize_first(name)
+		out["name"] = out["slots"]["name"]
+	return out
+
+
 func _understood(nlu: Dictionary) -> void:
 	var t := str(_pending["text"])
+	nlu = _answer_to_question(nlu, t)
 	_pending["nlu"] = nlu
 	_pending["stage"] = "reply"
 	_pending_id = -1

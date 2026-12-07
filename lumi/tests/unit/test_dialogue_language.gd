@@ -78,7 +78,7 @@ func _test_interpret() -> void:
 func _test_lexicon() -> void:
 	check(Language.stem("mangeons") == Language.stem("manger") and Language.stem("mangé") == Language.stem("mange"), "racines : manger / mangeons / mangé")
 	check(Language.stem("contente") == Language.stem("contents") and Language.stem("jolies") == Language.stem("joli"), "racines : accords")
-	var L := Language.new()
+	var L := _slow_language()
 	check(L.knows("Mangé") and L.knows("je") and L.knows("fleurs") and not L.knows("libellule"), "mots de base connus, autres inconnus")
 	var r1 := L.hear("Regarde la libellule bleue")
 	check(not L.knows("libellule") and r1["new_words"].is_empty(), "entendu 1 fois : pas encore connu")
@@ -98,7 +98,7 @@ func _test_lexicon() -> void:
 
 
 func _test_levels_and_lengths() -> void:
-	var L := Language.new()
+	var L := _slow_language()
 	check(L.level() == 0, "niveau 0 au départ (babil)")
 	for i in int(Language.LEVEL_WORDS[1]):
 		L.known["mot%d" % i] = {"w": "mot%d" % i, "src": "heard", "x": 0}
@@ -107,14 +107,14 @@ func _test_levels_and_lengths() -> void:
 	var r := L.hear("bonjour")
 	check(r["level_up"] == 1 and L.level() == 1, "passage au niveau 1 signalé (%s)" % [r["level_up"]])
 	for l in range(2, Language.MAX_LEVEL + 1):
-		var M := Language.new()
+		var M := _slow_language()
 		for i in int(Language.LEVEL_WORDS[l]):
 			M.known["w%d" % i] = {"w": "w%d" % i, "src": "heard", "x": 0}
 		M.exchanges = int(Language.LEVEL_EXCHANGES[l])
 		check(M.compute_level() == l, "niveau %d atteint aux seuils (%d mots, %d échanges)" % [l, Language.LEVEL_WORDS[l], Language.LEVEL_EXCHANGES[l]])
 	var long_text := "Coucou ! Je suis content de te voir et je veux jouer avec toi dans l'herbe près de l'eau, encore et encore, tout le jour et toute la nuit."
 	for l in range(0, Language.MAX_LEVEL + 1):
-		var M := Language.new()
+		var M := _slow_language()
 		M.level_override = l
 		var c := M.check_reply(long_text)
 		var tx := str(c["text"])
@@ -125,19 +125,19 @@ func _test_levels_and_lengths() -> void:
 
 
 func _test_unknown_filter() -> void:
-	var L := Language.new()
+	var L := _slow_language()
 	L.level_override = 2
 	var c := L.check_reply("Je contemple une cascade.")
 	check(not c["ok"] and "contemple" in c["unknown"] and "cascade" in c["unknown"], "mots inconnus détectés (%s)" % [c["unknown"]])
 	check(L.check_reply("Je contemple une cascade.", "Tu contemples la cascade ?")["ok"], "mots que le propriétaire vient d'écrire permis")
 	check(L.check_reply("Je vois une fleur.")["ok"], "mots connus : réponse acceptée")
-	var M := Language.new()
+	var M := _slow_language()
 	M.level_override = 4
 	check(M.check_reply("Je vois une cascade.")["ok"] and not L.check_reply("Je vois une cascade.")["ok"], "seuil selon le niveau (1 inconnu sur 4 : niveau 4 oui, niveau 2 non)")
 
 
 func _test_simplify() -> void:
-	var L := Language.new()
+	var L := _slow_language()
 	var src := "Je suis curieux, je regarde une grenouille près de l'eau qui brille."
 	for l in range(0, Language.MAX_LEVEL + 1):
 		var s := L.simplify(src, l)
@@ -157,7 +157,7 @@ func _test_persistence() -> void:
 	var dir := "user://lumi/test/language_%d" % OS.get_process_id()
 	var st := MemoryStore.new()
 	check(st.open(dir + "/lumi.db"), "base temporaire ouverte")
-	var L := Language.new()
+	var L := _slow_language()
 	L.hear("Regarde la libellule")
 	L.hear("Encore la libellule")
 	L.hear("je m'appelle Camille", Nlu.parse("je m'appelle Camille"))
@@ -165,7 +165,7 @@ func _test_persistence() -> void:
 	st.close()
 	var st2 := MemoryStore.new()
 	st2.open(dir + "/lumi.db")
-	var L2 := Language.new()
+	var L2 := _slow_language()
 	check(L2.load_from(st2), "lexique relu après réouverture")
 	check(L2.knows("libellule") and L2.knows("Camille") and L2.exchanges == 3 and L2.heard.size() == L.heard.size(), "mots, échanges et mots entendus conservés")
 	st2.close()
@@ -340,3 +340,10 @@ func _test_mind_wiring() -> void:
 	world.queue_free()
 	store.close()
 	await process_frame
+
+
+## Langage « bébé » (niveau plancher 0) : pour tester la croissance des niveaux.
+func _slow_language() -> Language:
+	var l := Language.new()
+	l.floor_level = 0
+	return l

@@ -3,6 +3,20 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0] — 2026-12-07
+
+### Changé
+- **Lumi parle dès le premier jour** (phrases simples, plus de babillage imposé) : ce qui grandit
+  n'est plus la grammaire mais son monde. Elle n'est pas omnisciente : elle ne connaît que ce
+  qu'elle a vu ou appris, décrit ce qu'elle ne sait pas nommer (« la chose rouge et ronde ») et le
+  dit quand elle ne sait pas. Le niveau de langage ne règle plus que la longueur des réponses.
+
+### Ajouté
+- **Interaction à double sens** : quand Lumi voit de près une chose qu'elle ne sait pas nommer,
+  elle te demande d'elle-même ce que c'est (une question à la fois, espacées d'au moins une
+  minute) ; elle demande aussi ton prénom. Une réponse courte (« une pomme », « Paul ») suffit à
+  le lui apprendre. Le modèle de langage est aussi invité à poser des questions naturelles.
+
 ## [0.2.1] — 2026-12-07
 
 ### Corrigé
