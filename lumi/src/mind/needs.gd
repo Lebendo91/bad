@@ -132,7 +132,9 @@ func as_dict() -> Dictionary:
 
 
 func to_dict() -> Dictionary:
-	var d := as_dict()
+	var d := {}
+	for n in NAMES:
+		d[n] = value(n)
 	d["format"] = FORMAT
 	d["version"] = VERSION
 	return d

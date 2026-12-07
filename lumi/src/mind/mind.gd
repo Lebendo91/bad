@@ -272,6 +272,14 @@ func context_vector() -> PackedFloat32Array:
 		"in_water": bool(proprio.get("in_water", false)), "near_water": _near_water(p, 1.6), "night": night() > 0.5})
 
 
+## Rayon horizontal estimé d'un objet d'après sa taille apparente (perçue, bruitée).
+func target_radius(key: String) -> float:
+	var f: PackedFloat32Array = beliefs.instance(key).get("features", PackedFloat32Array())
+	if f.size() < Features.APPEARANCE_DIM:
+		return 0.1
+	return clampf(Features.denormalize_size(f[6]) * 0.35, 0.03, 1.0)
+
+
 func knows_water() -> bool:
 	return not _water.is_empty()
 
@@ -432,6 +440,7 @@ func _start_option(o: Option) -> void:
 	o.feat["wet_start"] = float(proprio.get("wet", 0.0))
 	current = o
 	decision.note_habit(o.type, hours())
+	decision.note_started(o.type)
 	_stats["options_started"] += 1
 	var bt: Dictionary = _stats["by_type"]
 	bt[o.type] = int(bt.get(o.type, 0)) + 1
@@ -521,8 +530,11 @@ func _end_option(o: Option) -> void:
 	_stats["reward_sum"] += r
 	if current == o:
 		current = null
+	var step := o.current_step()
 	option_finished.emit({"type": o.type, "label": o.label_fr, "status": o.status, "reason": o.fail_reason,
-		"reward": r, "summary": summary, "duration": dur})
+		"reward": r, "summary": summary, "duration": dur, "step": str(step.get("do", "")),
+		"goal_dist": Vector2(self_pos().x - step["_goal"].x, self_pos().z - step["_goal"].z).length() if step.has("_goal") else -1.0,
+		"stop": float(step.get("_stop", -1.0)), "eta": float(step.get("_eta", -1.0))})
 
 
 func _episode_summary(o: Option) -> String:

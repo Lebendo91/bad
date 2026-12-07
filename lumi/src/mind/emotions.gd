@@ -117,7 +117,7 @@ func _update_mood() -> void:
 ## Température du choix softmax : curiosité et excitation l'élèvent (variété), fatigue et calme
 ## la baissent (choix plus conservateurs).
 func temperature() -> float:
-	var t := 0.12 * (1.0 + 1.2 * get_level("curiosity") + 1.0 * get_level("excitement")
+	var t := 0.15 * (1.0 + 1.2 * get_level("curiosity") + 1.0 * get_level("excitement")
 		+ 0.4 * get_level("joy") - 0.8 * get_level("fatigue") - 0.4 * get_level("calm"))
 	return clampf(t, 0.04, 0.4)
 

@@ -13,6 +13,7 @@ const VERSION := 1
 const FEATURE_DIM := 24
 const MAX_CANDIDATES := 25
 const STACK_MAX := 4
+const RECENT_N := 6
 const INTENTION_TTL := 240.0
 const NUTRITION := 5
 const TASTE := 4
@@ -39,6 +40,7 @@ var rng := RandomNumberGenerator.new()
 var stack: Array = []              ## intentions interrompues [{… describe(), expires, pushed}]
 var habits := {}                   ## type -> PackedFloat32Array(24) (fréquences par heure, décroissantes)
 var decisions := 0
+var recent_types: Array = []       ## types des dernières options lancées (lassitude de la répétition)
 var last := {}                     ## dernier choix : {type, label, reason, utility, probs, n}
 var cache_hits := 0
 var cache_misses := 0
@@ -129,6 +131,7 @@ func utility(o: Option, s: Dictionary) -> float:
 	if o.resumed:
 		p["resume"] = 0.2
 	p["habit"] = 0.15 * habit(o.type, float(s.get("hour", 12.0)))
+	p["variety"] = -0.45 * repetition(o.type)
 	p["cost"] = -float(o.feat.get("dist", 0.0)) * (0.012 + 0.04 * fat) - (0.12 * fat if o.type == "jump_onto" else 0.0)
 	if o.request != "":
 		p["request"] = 1.2
@@ -190,7 +193,7 @@ func _curiosity(o: Option, em: Emotions, tr: Dictionary, s: Dictionary) -> float
 		"investigate":
 			c = cur * 0.8 * nov
 		"interact":
-			c = cur * (0.4 * nov + 0.8 * dis + 1.0 * interest)
+			c = cur * (0.3 * nov + 0.5 * dis + 0.8 * interest)
 		"eat":
 			c = cur * 0.3 * interest
 		"jump_onto":
@@ -298,6 +301,19 @@ func reason_for(o: Option) -> String:
 	return "je n'avais envie de rien de spécial"
 
 
+## Part (0..1) des RECENT_N dernières options du même type : répéter lasse (besoin de stimulation).
+func repetition(type: String) -> float:
+	if recent_types.is_empty():
+		return 0.0
+	return float(recent_types.count(type)) / float(RECENT_N)
+
+
+func note_started(type: String) -> void:
+	recent_types.append(type)
+	while recent_types.size() > RECENT_N:
+		recent_types.pop_front()
+
+
 # --- Habitudes ------------------------------------------------------------------------------------------
 
 func note_habit(type: String, hour: float) -> void:
@@ -390,17 +406,23 @@ func generate(m) -> Array:
 		var d := _flat(here, inst["pos"])
 		var nov := float(inst.get("novelty", 0.0))
 		var label: String = m.label_one(inst)
-		if key != held and nov > 0.45 and n_inv < 3 and t - float(inst.get("last_interaction", 0.0)) > 60.0:
+		if key != held and nov > 0.45 and n_inv < 2 and t - float(inst.get("last_interaction", 0.0)) > 60.0:
 			var io := Option.investigate(key, label)
 			io.feat = {"dist": d, "novelty": nov}
 			io.concept_id = cid
 			out.append(io)
 			n_inv += 1
-		var scored := []
+		# Intérêt (progrès attendu) d'abord, peu coûteux ; prédiction (désaccord) pour les 4 meilleurs.
+		var pre_scored := []
 		for verb in Features.VERBS:
-			if not _applicable(m, verb, inst, held):
-				continue
-			var reg := LearningProgress.region_key(verb, cid)
+			if _applicable(m, verb, inst, held):
+				var reg0 := LearningProgress.region_key(verb, cid)
+				pre_scored.append([float(m.progress.interest(reg0)) + rng.randf() * 0.2, verb, reg0])
+		pre_scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var scored := []
+		for ps in pre_scored.slice(0, 4):
+			var verb: String = ps[1]
+			var reg: String = ps[2]
 			var pr := predict(m.effects, inst, verb, ctx)
 			var interest: float = m.progress.interest(reg)
 			var dis := float(pr["disagreement"])
@@ -408,7 +430,7 @@ func generate(m) -> Array:
 		scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		var taken := 0
 		for sc in scored:
-			if taken >= 2 or n_int >= 10:
+			if taken >= 2 or n_int >= 6:
 				break
 			var verb: String = sc[1]
 			var plan: Dictionary = _means_ends(m, verb, inst, held)
@@ -553,7 +575,7 @@ func _means_ends(m, verb: String, inst: Dictionary, held: String) -> Dictionary:
 	var key: String = inst["key"]
 	var is_held: bool = held != "" and key == held
 	var free_hands: Array = [] if held == "" else [{"do": "act", "verb": "drop", "key": "", "optional": true}]
-	var pick := [{"do": "nav", "key": key, "stop": 0.45, "pace": "walk"}, {"do": "act", "verb": "pick_up", "key": key}]
+	var pick := [{"do": "nav", "key": key, "stop": 0.3, "pace": "walk"}, {"do": "act", "verb": "pick_up", "key": key}]
 	var water := {"do": "nav", "water": true, "stop": 0.7, "pace": "walk"}
 	var here: Vector3 = m.self_pos()
 	var wpos: Vector3 = m.nearest_water(inst["pos"]) if m.knows_water() else Vector3.INF
@@ -597,7 +619,7 @@ func _means_ends(m, verb: String, inst: Dictionary, held: String) -> Dictionary:
 			if best.is_empty():
 				return {}
 			var ck: String = best["key"]
-			var pre3: Array = free_hands + [{"do": "nav", "key": ck, "stop": 0.45, "pace": "walk"},
+			var pre3: Array = free_hands + [{"do": "nav", "key": ck, "stop": 0.3, "pace": "walk"},
 				{"do": "act", "verb": "pick_up", "key": ck}, water, {"do": "act", "verb": "fill", "key": ""}]
 			return {"pre": pre3, "extra": bd + _flat(best["pos"], wp) + _flat(wp, inst["pos"])}
 	return {"pre": []}
@@ -616,7 +638,7 @@ func to_dict() -> Dictionary:
 	for k in habits:
 		h[k] = Array(habits[k])
 	return {"format": FORMAT, "version": VERSION, "q": q.to_dict(), "stack": stack.duplicate(true), "habits": h,
-		"decisions": decisions, "rng_state": rng.state}
+		"decisions": decisions, "rng_state": rng.state, "recent": recent_types.duplicate()}
 
 
 func from_dict(d: Dictionary) -> bool:
@@ -632,6 +654,8 @@ func from_dict(d: Dictionary) -> bool:
 	for k in h:
 		habits[str(k)] = PackedFloat32Array(h[k])
 	decisions = int(d.get("decisions", 0))
+	var rt: Variant = d.get("recent", [])
+	recent_types = (rt as Array).duplicate() if rt is Array else []
 	if d.has("rng_state"):
 		rng.state = int(d["rng_state"])
 	_cache.clear()

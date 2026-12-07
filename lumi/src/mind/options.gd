@@ -98,7 +98,7 @@ static func interact(key: String, p_verb: String, label: String, pre: Array = []
 	o.steps = pre.duplicate(true)
 	var act_key := key if not p_verb in ["drop", "throw", "fill"] else ""
 	if act_key != "" and (o.steps.is_empty() or str(o.steps[o.steps.size() - 1].get("do", "")) != "nav"):
-		o.steps.append({"do": "nav", "key": key, "stop": 0.45, "pace": "walk"})
+		o.steps.append({"do": "nav", "key": key, "stop": 0.3, "pace": "walk"})
 	o.steps.append({"do": "act", "verb": p_verb, "key": act_key, "params": params})
 	o.steps.append({"do": "observe", "key": key, "s": 1.2})
 	o.max_duration = 120.0
@@ -109,7 +109,7 @@ static func eat(key: String, label: String) -> Option:
 	var o := make("eat", "manger " + label)
 	o.target_key = key
 	o.verb = "eat"
-	o.steps = [{"do": "nav", "key": key, "stop": 0.45, "pace": "walk"}, {"do": "act", "verb": "eat", "key": key},
+	o.steps = [{"do": "nav", "key": key, "stop": 0.3, "pace": "walk"}, {"do": "act", "verb": "eat", "key": key},
 		{"do": "wait", "s": 1.0}]
 	o.max_duration = 70.0
 	return o
@@ -237,6 +237,8 @@ func update(m, _dt: float) -> int:
 		else:
 			r = _tick(m, st, t)
 		if r == _STAY:
+			if not _started:
+				continue   # étape à (re)commencer tout de suite (nouveau plan, rapprochement)
 			return RUNNING
 		if r == _FAIL:
 			_leave_step(m)
@@ -286,8 +288,13 @@ func _begin(m, st: Dictionary, t: float) -> int:
 				fail_reason = "je ne sais plus où c'est" if not st.get("water", false) else "je ne connais pas d'eau"
 				return _FAIL
 			st["_goal"] = goal
+			# S'arrêter au bord d'un objet : son rayon est estimé d'après sa taille apparente.
+			var stop := float(st.get("stop", 0.5))
+			if str(st.get("key", "")) != "":
+				stop += float(m.target_radius(str(st["key"])))
+			st["_stop"] = stop
 			_arrival = {}
-			var r: String = m.start_nav(self, goal, float(st.get("stop", 0.5)), str(st.get("pace", "walk")))
+			var r: String = m.start_nav(self, goal, stop, str(st.get("pace", "walk")))
 			if r == "near":
 				return _NEXT
 			if r != "":
@@ -297,22 +304,25 @@ func _begin(m, st: Dictionary, t: float) -> int:
 			_deadline = t + float(st.get("_eta", 30.0))
 			return _STAY
 		"act":
+			# _waiting d'abord : un geste impossible (« trop loin ») répond sans attendre.
 			_act_result = {}
-			var r2: String = m.start_action(self, st)
-			if r2 != "":
-				fail_reason = r2
-				return _NEXT if st.get("optional", false) else _FAIL
 			_waiting = true
 			_deadline = t + ACT_TIMEOUT
+			var r2: String = m.start_action(self, st)
+			if r2 != "":
+				_waiting = false
+				fail_reason = r2
+				return _NEXT if st.get("optional", false) else _FAIL
 			return _STAY
 		"jump":
 			_jump_result = {}
-			var r3: String = m.start_jump(self, str(st.get("key", "")))
-			if r3 != "":
-				fail_reason = r3
-				return _FAIL
 			_waiting = true
 			_deadline = t + JUMP_TIMEOUT
+			var r3: String = m.start_jump(self, str(st.get("key", "")))
+			if r3 != "":
+				_waiting = false
+				fail_reason = r3
+				return _FAIL
 			return _STAY
 		"observe":
 			var p := _goal(m, st)
@@ -368,7 +378,7 @@ func _tick(m, st: Dictionary, t: float) -> int:
 				return _STAY
 			var here: Vector3 = m.self_pos()
 			var goal := _goal(m, st)
-			if goal != Vector3.INF and _flat(here, goal) <= float(st.get("stop", 0.5)) + 0.45:
+			if goal != Vector3.INF and _flat(here, goal) <= float(st.get("_stop", st.get("stop", 0.5))) + 0.35:
 				return _NEXT
 			if int(st.get("_tries", 0)) < NAV_RETRIES:
 				st["_tries"] = int(st.get("_tries", 0)) + 1
@@ -408,7 +418,7 @@ func _tick(m, st: Dictionary, t: float) -> int:
 		"look_around":
 			if t - _look_t > 1.1:
 				_look_t = t
-				var a := m.rng.randf_range(-PI, PI)
+				var a: float = m.rng.randf_range(-PI, PI)
 				var here2: Vector3 = m.self_pos()
 				m.creature.look_at_point(here2 + Vector3(cos(a) * 4.0, 0.4, sin(a) * 4.0), 1.0)
 			return _NEXT if elapsed >= float(st.get("s", 3.0)) else _STAY
