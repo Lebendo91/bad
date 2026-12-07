@@ -254,8 +254,20 @@ func choose(cands: Array, s: Dictionary) -> Option:
 	o.reason = reason_for(o)
 	decisions += 1
 	last = {"type": o.type, "label": o.label_fr, "reason": o.reason, "utility": snappedf(o.utility, 0.001),
-		"p": snappedf(probs[idx], 0.001), "n": cands.size(), "temperature": snappedf((s["emo"] as Emotions).temperature(), 0.001)}
+		"p": snappedf(probs[idx], 0.001), "n": cands.size(), "temperature": snappedf((s["emo"] as Emotions).temperature(), 0.001),
+		"top": _top(cands, probs, 3)}
 	return o
+
+
+## Les `n` options les plus probables au moment du choix : [{label, type, p}] (panneau d'étude).
+func _top(cands: Array, probs: PackedFloat32Array, n: int) -> Array:
+	var order := range(probs.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return float(probs[a]) > float(probs[b]))
+	var out := []
+	for i in order.slice(0, n):
+		var c: Option = cands[i]
+		out.append({"label": c.label_fr, "type": c.type, "p": snappedf(float(probs[i]), 0.001)})
+	return out
 
 
 func reason_for(o: Option) -> String:

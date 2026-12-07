@@ -119,6 +119,9 @@ func _emotions_change_choices() -> void:
 	var d2 := Decision.new(5)
 	var o := d2.choose(_candidates(), _state(false))
 	check(o.reason != "" and d2.last.has("p"), "raison du choix en français : « %s »" % o.reason)
+	var top: Array = d2.last.get("top", [])
+	check(top.size() == mini(3, _candidates().size()) and float(top[0]["p"]) >= float(top[-1]["p"]) and str(top[0]["label"]) != "",
+		"les 3 meilleures options et leurs probabilités sont exposées (%s)" % [top])
 
 
 func _engagement_and_features() -> void:

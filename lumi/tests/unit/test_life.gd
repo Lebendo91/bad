@@ -101,6 +101,14 @@ func run() -> void:
 	check(not store.recent_episodes(5).is_empty() and not store.experiences_for("", -1, 5).is_empty(), "épisodes et expériences en mémoire")
 	# Dialogue : un nom appris pour l'objet d'attention, une requête du propriétaire.
 	var focus: String = mind.held_key() if mind.held_key() != "" else mind.beliefs.focus_key
+	if int(mind.beliefs.instance(focus).get("concept_id", -1)) < 0:
+		# Pas d'objet d'attention catégorisé à cet instant : le dernier objet manipulé qui en a un.
+		var best_t := -INF
+		for k in mind.beliefs.instances:
+			var inst: Dictionary = mind.beliefs.instances[k]
+			if int(inst.get("concept_id", -1)) >= 0 and float(inst.get("last_interaction", -INF)) > best_t:
+				best_t = float(inst.get("last_interaction", -INF))
+				focus = str(k)
 	mind.beliefs.set_focus(focus)
 	var taught: Dictionary = mind.on_owner_message("c'est une pomme", {"intent": "teach_name", "intents": ["teach_name"],
 		"name": "pomme", "slots": {"name": "pomme", "article": "une"}, "sentiment": 0.2}).get("taught", {})
