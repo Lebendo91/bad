@@ -61,7 +61,9 @@ func run() -> void:
 	check(not b.is_speaking() and b.mouth_level < 0.02, "bouche refermée après la parole")
 	check(body.levels.size() > frames_n and body.levels.max() > 0.4, "niveau transmis au corps (set_mouth_level)")
 	b.queue_free()
-	await frames(2)
+	for i in 5:
+		await frames(1)
+		OS.delay_msec(30)   # laisse le serveur audio libérer les lectures terminées
 
 
 func _mean(plan: Array) -> float:
