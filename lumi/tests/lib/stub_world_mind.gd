@@ -100,7 +100,7 @@ class FakeBody extends Node3D:
 	signal jump_finished(result: Dictionary)
 	signal stepped(ground: int)
 
-	var world: StubWorldMind
+	var world
 	var pose := "stand"
 	var ground_override := -1
 
@@ -110,7 +110,7 @@ class FakeBody extends Node3D:
 
 	func get_proprio() -> Dictionary:
 		var p := global_position
-		var wd := world.water_depth_at(p.x, p.z)
-		var g := ground_override if ground_override >= 0 else world.ground_at(p.x, p.z)
+		var wd: float = world.water_depth_at(p.x, p.z)
+		var g: int = ground_override if ground_override >= 0 else world.ground_at(p.x, p.z)
 		return {"pos": p, "vel": Vector3.ZERO, "on_floor": true, "in_water": wd > 0.02, "water_depth": wd,
 			"wet": 0.0, "ground": g, "holding": "", "pose": pose, "stuck": false}

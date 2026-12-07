@@ -504,14 +504,16 @@ func _sense_ground(pos: Vector3, eye: Vector3, fwd: Vector3, base_range: float, 
 			var col: Variant = hit.get("collider")
 			var gh := float(world.height_at(hp.x, hp.z))
 			var above := hp.y - gh
-			var ground_hit := _is_ground(col) or above < 0.12
+			var nrm: Vector3 = hit.get("normal", Vector3.UP)
+			var ground_hit := _is_ground(col)
 			if ground_hit:
 				_observe_ground(map, hp.x, hp.z)
-			elif above > CognitiveMap.STEP_MAX:
-				map.observe_obstacle(hp.x, hp.z, gh, above)
-			else:
-				# Surface basse praticable (plancher…) : on y marche à sa hauteur.
+			elif nrm.y > 0.7 and above <= CognitiveMap.STEP_MAX:
+				# Dessus bas et plat d'un objet (plancher…) : on y marche à sa hauteur.
 				map.observe_cell(hp.x, hp.z, int(world.ground_at(hp.x, hp.z)), hp.y, float(world.water_depth_at(hp.x, hp.z)))
+			else:
+				# Flanc d'un objet (même touché près de sa base) : obstacle d'au moins une marche.
+				map.observe_obstacle(hp.x, hp.z, gh, maxf(above, CognitiveMap.STEP_MAX + 0.05))
 			if not ground_hit or hp.distance_to(target) > 1.0:
 				break           # la suite de cette direction est cachée
 

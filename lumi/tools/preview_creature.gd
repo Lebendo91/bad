@@ -88,7 +88,9 @@ func _process(_dt: float) -> void:
 
 
 func _run() -> void:
-	await paper.changed
+	if paper.get_image() == null:
+		await paper.changed
+	print("[aperçu] début (%d ms)" % Time.get_ticks_msec())
 	var wanted: Array = SHOTS
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
