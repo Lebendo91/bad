@@ -221,10 +221,13 @@ apprentissage hors du fil principal (`WorkerThreadPool`).
 
 ## 8. Dialogue (`src/dialogue/`) et interface (`src/ui/`)
 
-- `Dialogue.send(text)` : NLU déterministe → mise à jour de l'esprit → réponse via le
-  modèle local (llama-server sur 127.0.0.1, API compatible OpenAI) ou, à défaut, via
-  `FallbackTalk` (réponses honnêtes tirées de l'état et de la mémoire). La mémoire
-  reste indépendante du contexte du modèle.
+- `Dialogue.send(text)` : compréhension en deux étages (`Nlu` par règles d'abord, puis
+  `LlmNlu` par le modèle si les règles ne suffisent pas ; même format de résultat) → mise à
+  jour de l'esprit (`on_owner_message(text, intent) -> {request, request_ok, request_why, …}`)
+  → réponse via le modèle local (llama-server sur 127.0.0.1, API compatible OpenAI) bridée par
+  le niveau de langage (`Language`), ou, à défaut, via `FallbackTalk` simplifié au niveau
+  (réponses honnêtes tirées de l'état et de la mémoire). La mémoire reste indépendante du
+  contexte du modèle. Détails : [llm.md §9](llm.md).
 - Signaux `Events.lumi_said`, `speech_started`, `speech_finished`, `thinking_changed`.
 - `ChatPanel` : petite fenêtre (Entrée pour envoyer, échanges récents, historique
   déroulant), discrète. `SpeechBubble` : bulle au-dessus de la tête, disparaît après un

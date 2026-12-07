@@ -100,6 +100,7 @@ var _firsts := {}                ## « verbe|concept » -> true (premières fois
 var _facts := {}                 ## concept -> {fait canonique: true}
 var _discoveries: Array = []     ## [{t, text}]
 var _moments: Array = []         ## [{t, text}]
+var _request_target := {}        ## requête -> cible donnée par le propriétaire (lieu, objet)
 var _name_gender := {}           ## concept -> "f" | "m"
 var _last_pos := Vector3.INF
 var _last_gesture_t := -100.0
@@ -659,6 +660,25 @@ func option_for_request(type: String) -> Option:
 		"sleep":
 			var nest := beliefs.nearest_place(self_pos(), "nid")
 			return Option.sleep(nest["pos"] if not nest.is_empty() else Vector3.INF)
+		"go_place":
+			var pl := _place_named(str(_request_target.get("go_place", "")))
+			return Option.go_place(pl, "à " + place_label(pl)) if not pl.is_empty() else null
+		"approach":
+			var inst := _instance_named(str(_request_target.get("approach", "")))
+			return Option.investigate(inst["key"], label_one(inst)) if not inst.is_empty() else null
+		"jump":
+			var best := {}
+			for inst in beliefs.known_instances(300.0):
+				var pp: Vector3 = inst["pos"]
+				if not inst["gone"] and semantic.climbable(int(inst["concept_id"])) > 0.0 and Vector2(pp.x - self_pos().x, pp.z - self_pos().z).length() < 12.0:
+					best = inst
+			return Option.jump_onto(best["key"], label_one(best)) if not best.is_empty() else null
+		"eat":
+			for inst in beliefs.known_instances(300.0):
+				var cid := int(inst["concept_id"])
+				if not inst["gone"] and cid >= 0 and semantic.count(cid, "eat") > 0 and semantic.mean_fx(cid, "eat", Semantic.NUTRITION) > 0.1:
+					return Option.eat(inst["key"], label_one(inst))
+			return null
 		"play":
 			for inst in beliefs.known_instances(300.0):
 				if inst["gone"]:
@@ -671,6 +691,36 @@ func option_for_request(type: String) -> Option:
 			so.steps.insert(so.steps.size() - 1, {"do": "gesture", "name": "happy_bounce", "s": 1.4})
 			return so
 	return null
+
+
+## Lieu connu dont le nom (ou le genre : nid, eau…) apparaît dans `what` ; {} sinon.
+func _place_named(what: String) -> Dictionary:
+	var w := " %s " % DialogueUtil.fold(what)
+	if w.strip_edges() == "":
+		return {}
+	for p in beliefs.places:
+		var nm := DialogueUtil.fold(str(p.get("name", "")))
+		var kind := DialogueUtil.fold(str(p.get("kind", "")))
+		if (nm != "" and (w.contains(" %s " % nm) or nm.contains(w.strip_edges()))) or (kind != "" and w.contains(" %s " % kind)):
+			return p
+	if w.contains(" etang ") or w.contains(" mare ") or w.contains(" lac "):
+		var wp := nearest_water(self_pos()) if knows_water() else Vector3.INF
+		if wp != Vector3.INF:
+			return {"id": -1, "name": "", "kind": "eau", "pos": wp}
+	return {}
+
+
+## Objet connu (encore là) dont le nom appris apparaît dans `what` ; {} sinon.
+func _instance_named(what: String) -> Dictionary:
+	var w := " %s " % DialogueUtil.fold(what)
+	if w.strip_edges() == "":
+		return {}
+	for inst in beliefs.known_instances(900.0):
+		var cid := int(inst["concept_id"])
+		var nm := DialogueUtil.fold(beliefs.concepts.name_of(cid)) if cid >= 0 else ""
+		if not inst["gone"] and nm != "" and (w.contains(" %s " % nm) or w.contains(" %ss " % nm)):
+			return inst
+	return {}
 
 
 ## Reconstruit une option depuis sa description (pile d'intentions), si elle est encore valide.
@@ -1238,13 +1288,41 @@ func on_owner_message(text: String, intent: Dictionary) -> Dictionary:
 	if str(r["teach_name"]) != "":
 		out["taught"] = _teach_name(str(r["teach_name"]), str((intent.get("slots", {}) as Dictionary).get("article", "")))
 	if out["request"] != "":
+		# Demande avec une cible (lieu, objet) : l'esprit dit honnêtement s'il peut la faire.
+		_request_target[out["request"]] = str((intent.get("slots", {}) as Dictionary).get("target", ""))
+		out["request_ok"] = option_for_request(out["request"]) != null
+		if not out["request_ok"]:
+			social.complete_request(out["request"])
+			out["request_why"] = {"go_place": "tu ne connais pas cet endroit", "approach": "tu ne vois pas de quoi il parle",
+				"jump": "tu ne vois rien où grimper ici", "eat": "tu ne sais pas encore ce qui se mange ici"}.get(out["request"], "tu ne sais pas encore")
+	if out["request"] != "" and out.get("request_ok", true):
 		if _sleeping and out["request"] != "sleep":
 			_wake_request = true
 		_decide_now = true
 		_salience = maxf(_salience, 0.8)
 	elif _sleeping and it == "greeting":
 		_wake_request = true
+	if it == "teach_place":
+		out["taught_place"] = _teach_place(str((intent.get("slots", {}) as Dictionary).get("name", "")))
 	return out
+
+
+## « Ici, c'est la clairière » : nomme le lieu connu le plus proche (à moins de 8 m).
+func _teach_place(name: String) -> bool:
+	var p := beliefs.nearest_place(self_pos())
+	if name == "" or p.is_empty():
+		return false
+	var pp: Vector3 = p["pos"]
+	if Vector2(pp.x - self_pos().x, pp.z - self_pos().z).length() > 8.0:
+		return false
+	p["name"] = name.left(40)
+	_note(Journal.KIND_PLACE, "Tu m'as dit que cet endroit s'appelle « %s »" % p["name"], 0.6)
+	return true
+
+
+## Moment noté par un autre module (ex. le dialogue : mot appris, progrès de langage).
+func note_moment(kind: String, text: String, importance := 0.5) -> void:
+	_note(kind, text, importance)
 
 
 func _teach_name(name: String, article: String) -> Dictionary:

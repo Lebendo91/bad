@@ -9,6 +9,9 @@ class FakeLlm extends Node:
 	var port := 0
 	var mode := "ok"          ## ok | hang | error | badjson
 	var reply := "Bonjour Paul ! Je suis content de te voir. Et voici une troisième phrase."
+	var replies: Array = []   ## réponses successives (prioritaires sur reply), consommées dans l'ordre
+	var json_reply := '{"categorie":"bavardage","detail":"","extrait":"","sentiment":0,"taux_certitude":0.8}'
+	var json_mode := "ok"     ## requêtes avec response_format (compréhension) : ok | hang
 	var requests: Array = []
 	var conns: Array = []
 
@@ -72,7 +75,9 @@ class FakeLlm extends Node:
 		elif path == "/v1/models":
 			body = JSON.stringify({"object": "list", "data": [{"id": "faux-modele"}]})
 		elif path == "/v1/chat/completions":
-			if mode == "hang":
+			var j: Variant = requests[-1]["json"]
+			var is_json: bool = j is Dictionary and j.has("response_format")
+			if mode == "hang" or (is_json and json_mode == "hang"):
 				return
 			elif mode == "error":
 				status = "500 Internal Server Error"
@@ -80,8 +85,9 @@ class FakeLlm extends Node:
 			elif mode == "badjson":
 				body = "pas du json"
 			else:
+				var content := json_reply if is_json else (str(replies.pop_front()) if replies.size() > 0 else reply)
 				body = JSON.stringify({"id": "x", "object": "chat.completion", "choices": [{"index": 0,
-					"message": {"role": "assistant", "content": reply}, "finish_reason": "stop"}]})
+					"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]})
 		else:
 			status = "404 Not Found"
 		var bytes := body.to_utf8_buffer()
@@ -201,6 +207,7 @@ func _test_dialogue(fake: FakeLlm, port: int) -> void:
 	await wait_until(func() -> bool: return fake.chat_requests().size() > 0 and not d.client.is_busy(), 5.0)
 	var warm: Dictionary = fake.chat_requests()[-1]["json"]
 	check(int(warm["max_tokens"]) == 1, "préchauffage du cache (1 jeton)")
+	d.language.level_override = 4   # langage « bavard » : 2 phrases gardées (niveaux : test_dialogue_language)
 	d.send("Bonjour Lumi, je m'appelle Paul !")
 	check(await wait_until(func() -> bool: return said.size() > 0, 10.0), "réponse du modèle reçue")
 	check(said.size() > 0 and said[0] == "Bonjour Paul ! Je suis content de te voir.", "réponse nettoyée, 2 phrases : %s" % [said])

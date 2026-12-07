@@ -14,6 +14,7 @@ const FONT_SIZE := 13
 
 var mind = null                     ## Mind (facultatif)
 var store = null                    ## MemoryStore (facultatif)
+var language = null                 ## Language du dialogue (facultatif)
 var data := {}                      ## dernières valeurs affichées (lues par les tests)
 
 var _emo_bars: BarList
@@ -90,9 +91,10 @@ func _ready() -> void:
 	col.add_child(_journal)
 
 
-func setup(p_mind, p_store = null) -> void:
+func setup(p_mind, p_store = null, p_language = null) -> void:
 	mind = p_mind
 	store = p_store
+	language = p_language
 
 
 func toggle() -> void:
@@ -135,7 +137,8 @@ func refresh() -> void:
 ## Données affichées, tirées de l'instantané (et, à défaut, des modules de l'esprit en lecture).
 func collect(snap: Dictionary) -> Dictionary:
 	var d := {"emotions": [], "needs": [], "intention": "", "options": [], "curiosity": 0.0, "progress": -1.0,
-		"model_error": -1.0, "jump_success": -1.0, "jump_trials": 0, "names": [], "known_fraction": -1.0}
+		"model_error": -1.0, "jump_success": -1.0, "jump_trials": 0, "names": [], "known_fraction": -1.0,
+		"language_level": -1, "words_known": 0, "words_learned": 0}
 	var emo: Dictionary = snap.get("emotions", {}) if snap.get("emotions") is Dictionary else {}
 	for k in Emotions.NAMES:
 		if emo.has(k):
@@ -160,6 +163,10 @@ func collect(snap: Dictionary) -> Dictionary:
 	var names: Variant = snap.get("known_names", [])
 	if names is Array:
 		d["names"] = names.duplicate()
+	if language != null and language.has_method("level"):
+		d["language_level"] = int(language.level())
+		d["words_known"] = int(language.known_count())
+		d["words_learned"] = int(language.learned_count())
 	if mind != null and is_instance_valid(mind):
 		var fx: Variant = mind.get("effects")
 		if fx is Object and fx.has_method("stats"):
@@ -238,6 +245,9 @@ func _render() -> void:
 		lines.append("Saut : %s de réussite (%d essais)" % [_pct(maxf(float(data["jump_success"]), 0.0)), int(data["jump_trials"])])
 	var names: Array = data["names"]
 	lines.append("Noms appris : " + (", ".join(PackedStringArray(names.slice(0, 8))) if not names.is_empty() else "aucun pour l'instant"))
+	if int(data["language_level"]) >= 0:
+		lines.append("Langage : niveau %d/4 (%s) · %d mots connus dont %d appris" % [int(data["language_level"]),
+			Language.LEVEL_NAMES[int(data["language_level"])], int(data["words_known"]), int(data["words_learned"])])
 	_text.text = "\n".join(lines)
 	var jl := PackedStringArray()
 	for l in _journal_cache:

@@ -10,6 +10,7 @@ signal completed(request_id: int, text: String)
 signal failed(request_id: int, reason: String)
 
 const MAX_RESPONSE_BYTES := 512 * 1024
+const EXTRA_KEYS := ["response_format", "top_p", "seed"]   ## champs facultatifs acceptés par chat()
 
 var base_url := ""            ## http://127.0.0.1:PORT/v1 (validée)
 var model := "local"
@@ -39,7 +40,8 @@ func is_busy() -> bool:
 
 ## Envoie une conversation. Renvoie l'identifiant de la requête (completed/failed suivront),
 ## ou −1 si elle est refusée (failed est alors émis au prochain tour).
-func chat(messages: Array, max_tokens := 90, temperature := 0.7, stop: Array = []) -> int:
+## extra : champs supplémentaires du corps, limités à EXTRA_KEYS (ex. response_format).
+func chat(messages: Array, max_tokens := 90, temperature := 0.7, stop: Array = [], extra: Dictionary = {}) -> int:
 	cancel()
 	_next_id += 1
 	var id := _next_id
@@ -55,6 +57,9 @@ func chat(messages: Array, max_tokens := 90, temperature := 0.7, stop: Array = [
 	}
 	if stop.size() > 0:
 		body["stop"] = stop
+	for k in extra:
+		if str(k) in EXTRA_KEYS:
+			body[str(k)] = extra[k]
 	last_body = body
 	_http = HTTPRequest.new()
 	_http.max_redirects = 0

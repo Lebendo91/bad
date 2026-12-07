@@ -2,10 +2,16 @@ class_name Dialogue
 extends Node
 ## Conversation avec le propriétaire.
 ##
-## send(text) : NLU déterministe -> Events.owner_message -> store.add_message -> esprit
-## (on_owner_message) -> réponse du modèle local ou du repli honnête -> Events.lumi_said,
-## speech_started / speech_finished. Rien n'est bloquant : Lumi continue de vivre pendant
-## que la réponse se prépare (Events.thinking_changed).
+## send(text) : compréhension en deux étages -> store.add_message -> esprit (on_owner_message)
+## -> réponse du modèle local ou du repli honnête -> Events.lumi_said, speech_started /
+## speech_finished. Rien n'est bloquant : Lumi continue de vivre pendant que la réponse se
+## prépare (Events.thinking_changed).
+##
+## Compréhension : Nlu (règles) d'abord ; si les règles ne suffisent pas et que le modèle est
+## prêt, LlmNlu (sortie JSON contrainte, délai court, garde-fous), sinon repli sur les règles.
+## Réponse : le prompt impose le niveau de langage (Language) ; la réponse est coupée à la
+## longueur du niveau et refusée si elle contient trop de mots inconnus (2e essai plus strict,
+## puis repli). Le repli passe par Language.simplify.
 ##
 ## Dépendances faibles (toutes facultatives) :
 ##   mind.get_snapshot() -> Dictionary, mind.on_owner_message(text, intent)
@@ -34,9 +40,13 @@ var server: LlmServer
 var client: LlmClient
 var builder := PromptBuilder.new()
 var fallback := FallbackTalk.new()
+var language := Language.new()
+var use_llm_nlu := true                      ## second étage de compréhension par le modèle
+var nlu_timeout_s := LlmNlu.TIMEOUT_S
+var last_understanding := {}                 ## dernier résultat de compréhension (diagnostic, tests)
 
 var _serial := 0
-var _pending := {}          ## {serial, text, nlu}
+var _pending := {}          ## {serial, text, nlu, rules, stage: "understand"|"reply", attempt, mind, avoid}
 var _pending_id := -1
 var _wait_ready_until := 0
 var _thinking := false
@@ -66,6 +76,8 @@ func setup(p_mind: Object = null, p_store: Object = null, p_memory_provider := C
 	mind = p_mind
 	store = p_store
 	memory_provider = p_memory_provider
+	language.load_from(store)
+	language.sync_from_snapshot(_snapshot())
 	if store != null and store.has_method("recent_messages"):
 		var arr: Variant = store.call("recent_messages", 16)
 		if arr is Array:
@@ -107,26 +119,81 @@ func send(text: String) -> void:
 	var t := DialogueUtil.clean_line(text, MAX_INPUT_CHARS)
 	if t.is_empty():
 		return
-	var nlu := Nlu.parse(t)
-	if nlu["intent"] == "owner_name":
-		owner_name = str(nlu["slots"].get("name", ""))
+	var rules := Nlu.parse(t)
 	DialogueUtil.emit_event("owner_message", [t])
-	_call(store, "add_message", ["owner", t, nlu])
-	_call(mind, "on_owner_message", [t, nlu])
+	var last_lumi := ""
+	for i in range(history.size() - 1, -1, -1):
+		if history[i]["role"] == "lumi":
+			last_lumi = str(history[i]["text"])
+			break
 	history.append({"role": "owner", "text": t, "source": "owner"})
 	_trim_history()
 	_serial += 1
-	_pending = {"serial": _serial, "text": t, "nlu": nlu}
+	_pending = {"serial": _serial, "text": t, "nlu": rules, "rules": rules, "stage": "understand", "attempt": 0}
+	_wait_ready_until = 0
 	_set_thinking(true)
 	if _warming or client.is_busy():
 		client.cancel()
 		_warming = false
+	if use_llm_nlu and server.is_ready() and not LlmNlu.rules_suffice(rules):
+		_ask_nlu(t, last_lumi)
+	else:
+		_understood(rules)
+
+
+## Second étage : requête courte au modèle, sortie JSON imposée.
+func _ask_nlu(t: String, last_lumi: String) -> void:
+	client.configure(server.base_url, server.model_name, minf(nlu_timeout_s, float(settings.get("timeout_s", 60.0))))
+	_pending["t_nlu"] = Time.get_ticks_msec()
+	_pending_id = client.chat(LlmNlu.messages(t, last_lumi), LlmNlu.MAX_TOKENS, 0.0, [],
+		{"response_format": LlmNlu.response_format()})
+	if _pending_id < 0:
+		_understood(_pending["rules"])
+
+
+## Le message est compris (par les règles ou le modèle) : mémoire, esprit, lexique, puis réponse.
+func _understood(nlu: Dictionary) -> void:
+	var t := str(_pending["text"])
+	_pending["nlu"] = nlu
+	_pending["stage"] = "reply"
+	_pending_id = -1
+	last_understanding = nlu
+	if nlu["intent"] == "owner_name":
+		owner_name = str(nlu["slots"].get("name", ""))
+	_call(store, "add_message", ["owner", t, nlu])
+	var res: Variant = null
+	if mind != null and is_instance_valid(mind) and mind.has_method("on_owner_message"):
+		res = mind.call("on_owner_message", t, nlu)
+	_pending["mind"] = res if res is Dictionary else {}
+	_learn_words(t, nlu)
 	if server.is_ready():
 		_ask_llm()
 	elif server.state == "starting":
 		_wait_ready_until = Time.get_ticks_msec() + int(WAIT_READY_S * 1000.0)
 	else:
 		_fallback_after_delay(_serial)
+
+
+## Lexique : mots entendus, noms enseignés, noms appris par l'esprit ; moments du journal.
+func _learn_words(t: String, nlu: Dictionary) -> void:
+	language.sync_from_snapshot(_snapshot())
+	var r := language.hear(t, nlu)
+	var words: Array = r["new_words"]
+	if words.size() == 1:
+		_moment(Journal.KIND_LEARNED, "J'ai appris un nouveau mot : « %s »" % words[0], 0.4)
+	elif words.size() > 1:
+		var q := PackedStringArray(words.slice(0, 4).map(func(w: String) -> String: return "« %s »" % w))
+		_moment(Journal.KIND_LEARNED, "J'ai appris de nouveaux mots : " + ", ".join(q), 0.4)
+	if int(r["level_up"]) >= 0:
+		_moment(Journal.KIND_LEARNED, "Je parle un peu mieux : maintenant, je %s." % Language.LEVEL_NAMES[int(r["level_up"])], 0.8)
+	language.save_to(store)
+
+
+func _moment(kind: String, text: String, importance: float) -> void:
+	if mind != null and is_instance_valid(mind) and mind.has_method("note_moment"):
+		mind.call("note_moment", kind, text, importance)
+	elif store != null and is_instance_valid(store) and store.has_method("add_journal"):
+		store.call("add_journal", text, kind)
 
 
 func _process(_delta: float) -> void:
@@ -142,15 +209,32 @@ func _process(_delta: float) -> void:
 func _ask_llm() -> void:
 	var snap := _snapshot()
 	var text := str(_pending["text"])
+	var attempt := int(_pending.get("attempt", 0))
 	builder.context_tokens = int(settings.get("context", 3072))
-	builder.max_tokens = int(settings.get("max_tokens", 90))
+	builder.max_tokens = language.max_tokens(int(settings.get("max_tokens", 90)))
 	builder.history_size = PROMPT_HISTORY
 	var prior := history.slice(0, history.size() - 1)   # sans le message courant
-	var msgs := builder.build(text, snap, _memories(text, PROMPT_MEMORIES), prior, _owner(snap))
+	var extra := {"understood": LlmNlu.describe(_pending["nlu"]), "note": _request_note(),
+		"language": language.prompt_section(text, snap, attempt > 0, _pending.get("avoid", []))}
+	var msgs := builder.build(text, snap, _memories(text, PROMPT_MEMORIES), prior, _owner(snap), extra)
 	client.configure(server.base_url, server.model_name, float(settings.get("timeout_s", 60.0)))
-	_pending_id = client.chat(msgs, int(settings.get("max_tokens", 90)), float(settings.get("temperature", 0.75)), STOP)
+	var temp := float(settings.get("temperature", 0.75)) if attempt == 0 else 0.3
+	_pending_id = client.chat(msgs, builder.max_tokens, temp, STOP)
 	if _pending_id < 0:
 		_reply_fallback(int(_pending["serial"]))
+
+
+## Ce que l'esprit fait de la demande, dit honnêtement (pour le prompt et le repli).
+func _request_note() -> String:
+	var m: Dictionary = _pending.get("mind", {})
+	var it := str(_pending["nlu"].get("intent", ""))
+	if it == "request":
+		return "Tu ne sais pas encore faire ce qu'il te demande : dis-le simplement."
+	if str(m.get("request", "")) == "" or not m.has("request_ok"):
+		return ""
+	if bool(m["request_ok"]):
+		return "Tu vas essayer de le faire tout de suite."
+	return "Tu ne peux pas le faire (%s) : dis-le simplement, sans inventer." % str(m.get("request_why", "tu ne sais pas encore"))
 
 
 func _on_llm_completed(id: int, text: String) -> void:
@@ -159,12 +243,31 @@ func _on_llm_completed(id: int, text: String) -> void:
 		return
 	if id != _pending_id or _pending.is_empty():
 		return
+	if _pending["stage"] == "understand":
+		var r := LlmNlu.interpret(text, str(_pending["text"]), _pending["rules"])
+		if not r["ok"]:
+			DialogueUtil.log_msg("info", "dialogue", "compréhension illisible : règles")
+		elif not (r["dropped"] as Array).is_empty():
+			DialogueUtil.log_msg("info", "dialogue", "champs inventés retirés : %s" % [r["dropped"]])
+		_understood(r["nlu"])
+		return
 	var clean := clean_reply(text, client.last_finish_reason == "length")
 	if clean.is_empty():
 		DialogueUtil.log_msg("info", "dialogue", "réponse vide du modèle : repli")
 		_reply_fallback(int(_pending["serial"]))
+		return
+	var chk := language.check_reply(clean, str(_pending["text"]))
+	if chk["ok"]:
+		_deliver(str(chk["text"]), "llm")
+	elif int(_pending.get("attempt", 0)) == 0:
+		DialogueUtil.log_msg("info", "dialogue", "réponse trop riche pour le niveau %d (%s) : nouvel essai" % [language.level(), ", ".join(PackedStringArray(chk["unknown"]))])
+		_pending["attempt"] = 1
+		_pending["avoid"] = chk["unknown"]
+		_ask_llm()
 	else:
-		_deliver(clean, "llm")
+		DialogueUtil.log_msg("info", "dialogue", "réponse encore trop riche : repli")
+		_pending["model_ok"] = true   # le modèle répond : pas d'avis de panne
+		_reply_fallback(int(_pending["serial"]))
 
 
 func _on_llm_failed(id: int, why: String) -> void:
@@ -172,6 +275,10 @@ func _on_llm_failed(id: int, why: String) -> void:
 		_warming = false
 		return
 	if id != _pending_id or _pending.is_empty():
+		return
+	if _pending["stage"] == "understand":
+		DialogueUtil.log_msg("info", "dialogue", "compréhension par le modèle impossible (%s) : règles" % why)
+		_understood(_pending["rules"])
 		return
 	DialogueUtil.log_msg("warn", "dialogue", "modèle indisponible (%s) : repli" % why)
 	_reply_fallback(int(_pending["serial"]))
@@ -183,15 +290,24 @@ func _fallback_after_delay(serial: int) -> void:
 
 
 func _reply_fallback(serial: int) -> void:
-	if _pending.is_empty() or int(_pending["serial"]) != serial:
+	if _pending.is_empty() or int(_pending["serial"]) != serial or _pending["stage"] != "reply":
 		return
-	var nlu: Dictionary = _pending["nlu"]
+	var nlu: Dictionary = _pending["nlu"].duplicate()
+	nlu["intent"] = LlmNlu.fallback_intent(nlu)
 	var snap := _snapshot()
 	var mems: Array = []
 	if nlu["intent"] == "memory_question":
 		mems = _memories(str(_pending["text"]), 2)
-	var ctx := {"owner_name": _owner(snap), "memories": mems, "llm_status": _fallback_status()}
-	_deliver(fallback.reply(nlu, snap, ctx), "fallback")
+	var ctx := {"owner_name": _owner(snap), "memories": mems, "llm_status": ""}
+	var core := fallback.reply(nlu, snap, ctx)
+	var m: Dictionary = _pending.get("mind", {})
+	if str(_pending["nlu"].get("intent", "")) == "request" or (m.has("request_ok") and not bool(m["request_ok"])):
+		core = "Je ne sais pas faire ça."
+	var text := language.simplify(core)
+	var notice := "" if _pending.get("model_ok", false) else fallback.take_notice(_fallback_status())
+	if notice != "":
+		text += " " + notice
+	_deliver(text, "fallback")
 
 
 func _fallback_status() -> String:

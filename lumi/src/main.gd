@@ -151,7 +151,7 @@ func _setup_dialogue_and_ui() -> void:
 	bubble.setup(creature, camera_rig.camera)
 	insight = InsightPanel.new()
 	ui.add_child(insight)
-	insight.setup(mind, store)
+	insight.setup(mind, store, dialogue.language)
 	babble = Babble.new()
 	babble.name = "Babble"
 	babble.mouth_target = creature

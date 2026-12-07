@@ -38,11 +38,14 @@ static func estimate_tokens(text: String) -> int:
 
 ## Messages pour /v1/chat/completions.
 ## history : [{role: "owner"|"lumi"|"user"|"assistant", text|content}] sans le message courant.
+## extra (facultatif) : {understood: String (ce que Lumi a compris du message),
+##   note: String (ce que Lumi fait de la demande), language: Language.prompt_section(...)}.
 func build(user_text: String, snapshot: Dictionary = {}, memories: Array = [], history: Array = [],
-		owner := "") -> Array:
+		owner := "", extra: Dictionary = {}) -> Array:
 	var user := DialogueUtil.clean_line(user_text, MAX_USER_CHARS)
 	var budget := context_tokens - max_tokens - SAFETY_MARGIN
-	var used := estimate_tokens(RULES) + estimate_tokens(user) + 2 * MESSAGE_OVERHEAD + 4
+	var tail := tail_text(extra)
+	var used := estimate_tokens(RULES) + estimate_tokens(tail) + estimate_tokens(user) + 2 * MESSAGE_OVERHEAD + 4
 
 	# Sections candidates (texte, ordre d'affichage), choisies par priorité.
 	var lines := {}
@@ -123,6 +126,7 @@ func build(user_text: String, snapshot: Dictionary = {}, memories: Array = [], h
 				sys += "\n- " + mems[i]
 	elif memories.is_empty():
 		sys += "\nTu n'as aucun souvenir précis lié à ce message."
+	sys += tail
 	var msgs: Array = [{"role": "system", "content": sys}]
 	var kept: Array = []
 	for i in hist.size():
@@ -137,6 +141,31 @@ func build(user_text: String, snapshot: Dictionary = {}, memories: Array = [], h
 	last_report = {"tokens": total, "budget": budget, "context": context_tokens,
 		"dropped": dropped, "memories": mem_kept, "history": hist_kept}
 	return msgs
+
+
+## Fin du message système : compréhension du message, demande, façon de parler et mots permis.
+static func tail_text(extra: Dictionary) -> String:
+	var t := ""
+	var und := DialogueUtil.clean_line(str(extra.get("understood", "")), 200)
+	if und != "":
+		t += "\nCe que tu as compris du message : " + und + "."
+	var note := DialogueUtil.clean_line(str(extra.get("note", "")), 200)
+	if note != "":
+		t += "\n" + note
+	var lang: Dictionary = extra.get("language", {})
+	if not lang.is_empty():
+		t += "\nTa façon de parler en ce moment (elle passe avant les consignes de longueur ci-dessus) : " + str(lang.get("style", ""))
+		var words: Array = lang.get("words", [])
+		if words.size() > 0:
+			t += "\nLes seuls mots que tu connais (tu peux les accorder et les conjuguer, et reprendre les mots que ton propriétaire vient d'écrire) : " + ", ".join(PackedStringArray(words)) + "."
+			t += "\nN'utilise aucun autre mot."
+		if bool(lang.get("strict", false)):
+			var avoid: Array = lang.get("avoid", [])
+			t += "\nAttention : ta réponse précédente était trop compliquée"
+			if avoid.size() > 0:
+				t += " (tu ne connais pas : " + ", ".join(PackedStringArray(avoid)) + ")"
+			t += ". Fais plus court, avec seulement des mots de la liste."
+	return t
 
 
 ## Petit prompt de préchauffage : même préfixe système (cache de llama-server).

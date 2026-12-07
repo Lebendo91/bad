@@ -8,7 +8,8 @@ extends RefCounted
 const FORMAT := "lumi.social"
 const VERSION := 1
 ## Requêtes : intention -> durée de validité (s)
-const REQUEST_TTL := {"come_here": 60.0, "look": 20.0, "sleep": 180.0, "play": 90.0}
+const REQUEST_TTL := {"come_here": 60.0, "look": 20.0, "sleep": 180.0, "play": 90.0,
+	"go_place": 90.0, "approach": 60.0, "jump": 60.0, "eat": 60.0}
 
 var owner_name := ""
 var messages := 0

@@ -117,11 +117,19 @@ func reply(nlu: Dictionary, snapshot: Dictionary = {}, ctx: Dictionary = {}) -> 
 		text = _pick(intent if TEMPLATES.has(intent) else "unknown", facts)
 	if text == "":
 		text = _pick("unknown", facts)
-	var status := str(ctx.get("llm_status", ""))
-	if not notice_given and (status == "missing" or status == "error"):
-		notice_given = true
-		text += " " + (NOTICE_MISSING if status == "missing" else NOTICE_ERROR)
+	var notice := take_notice(str(ctx.get("llm_status", "")))
+	if notice != "":
+		text += " " + notice
 	return text
+
+
+## Avis, une seule fois, que le modèle de langage manque ou ne répond pas ("" sinon).
+## Le dialogue l'ajoute hors de Language.simplify : l'honnêteté passe avant le niveau de langage.
+func take_notice(status: String) -> String:
+	if notice_given or not status in ["missing", "error"]:
+		return ""
+	notice_given = true
+	return NOTICE_MISSING if status == "missing" else NOTICE_ERROR
 
 
 func _pick(intent: String, facts: Dictionary) -> String:

@@ -38,7 +38,19 @@ Au premier lancement, Lumi se réveille dans son nid ; la qualité graphique est
 **Sans modèle**, Lumi fonctionne entièrement : il répond par des phrases simples construites à
 partir de ce qu'il ressent, fait et a vécu (« repli honnête »), sans prétendre en savoir plus.
 
-**Avec un modèle**, ses réponses sont plus variées. Rien n'est installé ni téléchargé par Lumi :
+**Avec un modèle**, Lumi **comprend** mieux ce qu'on lui dit (fautes de frappe, langage oral,
+demandes polies, « va au nid », « approche-toi de l'arbre ») : ses règles de français passent
+d'abord, et le modèle n'est consulté que si elles ne suffisent pas, avec une sortie JSON vérifiée
+(aucun mot inventé n'est retenu). Il ne fait que ce que son esprit sait faire, et dit honnêtement
+quand il ne peut pas.
+
+**Lumi apprend à parler petit à petit**, avec ou sans modèle : il commence par babiller (un ou
+deux mots), retient les mots que vous lui répétez, les noms que vous lui apprenez, puis fait des
+petites phrases ; au bout de quelques semaines de conversation, il parle volontiers mais
+brièvement. Le modèle est bridé : il ne peut employer que les mots que Lumi connaît et les faits
+qu'il a vécus. Le niveau et le nombre de mots connus s'affichent dans le carnet (F1).
+
+Rien n'est installé ni téléchargé par Lumi :
 l'installation est **volontaire**, par un script que vous lancez vous-même depuis le dossier de
 Lumi (celui de `Lumi.exe`, avec le script dans `tools\`, ou le dossier `lumi/` des sources) :
 
@@ -136,9 +148,10 @@ tests/run_tests.sh db         # seulement ceux dont le nom contient « db »
   [rapport de performances](docs/reports/performances.md)).
 - **Exécutable Windows préparé sous Linux** : contenu et dépendances vérifiés, mais pas encore
   lancé sous Windows ; il n'est pas signé (avertissement SmartScreen).
-- **Modèle de langage non essayé** dans l'environnement de préparation (aucun modèle installé) :
-  temps et qualité des réponses non mesurés. Un petit modèle peut se tromper ou mal accorder ;
-  Lumi ne lui confie que la formulation.
+- **Modèle de langage** essayé dans l'environnement de préparation avec Qwen2.5-1.5B-Instruct
+  (Q4_K_M, 4 fils de processeur) : mesures dans [docs/llm.md §9](docs/llm.md). Un petit modèle peut
+  se tromper d'intention ou mal accorder ; Lumi ne lui confie que la compréhension (vérifiée) et la
+  formulation.
 - **Mémoire** : les souvenirs (épisodes, journal) ne sont jamais effacés ; seules les traces brutes
   sont élaguées chaque jour (expériences au-delà des 20 000 plus récentes, métriques de plus de
   60 jours). Croissance mesurée : quelques centaines de lignes par heure de vie active.
