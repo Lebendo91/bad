@@ -10,7 +10,7 @@ extends Node3D
 const SKY_SHADER := preload("res://src/render/shaders/sky.gdshader")
 const Clock := preload("res://src/core/sim_clock.gd")
 const PERIOD := 0.1
-const LAMP_COLOR := Color(1.0, 0.85, 0.55)
+const LAMP_COLOR := Color(0.62, 0.5, 0.3)  # chaude et douce : ajoutée à l'albédo, ne doit pas brûler
 const LAMP_RADIUS := 6.0
 
 ## Ambiances (sRGB) : jour blanc chaud aux ombres lavande, crépuscule pêche et rose,

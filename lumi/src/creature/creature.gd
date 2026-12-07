@@ -86,6 +86,7 @@ var _bump_times := {}
 var _held_saved := {}
 var _last_reason := "mur"
 var _time := 0.0
+var _target_speed := 0.0         ## vitesse voulue (m/s) avant le facteur de sol, 0 à l'arrêt
 
 
 func _init() -> void:
@@ -431,7 +432,8 @@ func release_held(release_velocity := Vector3.ZERO) -> void:
 	get_tree().create_timer(0.35, false, true).timeout.connect(_restore_collision.bind(rb))
 
 
-func _restore_collision(rb: RigidBody3D) -> void:
+## Paramètre non typé : l'objet peut avoir été libéré (mangé, retiré) avant la fin du délai.
+func _restore_collision(rb) -> void:
 	if is_instance_valid(rb) and (held == null or held.node != rb):
 		remove_collision_exception_with(rb)
 		rb.remove_collision_exception_with(self)
@@ -558,7 +560,8 @@ func _climb_on(e: WorldEntity) -> void:
 	var c := e.position()
 	var out := MathX.flat(global_position - c)
 	out = out.normalized() if out.length() > 1e-3 else Vector3.BACK
-	var dest := c + out * minf(e.radius * 0.45, 0.22) + Vector3(0, e.top_height + 0.01, 0)
+	# Assis près du bord, tourné vers l'extérieur : les jambes pendent dans le vide.
+	var dest := c + out * clampf(e.radius - 0.07, 0.0, 0.3) + Vector3(0, e.top_height + 0.01, 0)
 	await _hop_to(dest, 0.42, 0.12)
 	_heading_target = atan2(-out.x, -out.z)
 	var space := get_world_3d().direct_space_state
@@ -574,7 +577,14 @@ func get_proprio() -> Dictionary:
 	var p := global_position
 	return {"pos": p, "vel": velocity, "on_floor": is_on_floor(), "in_water": water_depth > 0.02,
 		"water_depth": water_depth, "wet": wet, "ground": _ground_here(), "holding": held.key if held else "",
-		"pose": get_pose(), "stuck": _stuck}
+		"pose": get_pose(), "stuck": _stuck, "target_speed": _target_speed}
+
+
+## Direction (monde) du regard, orientation de la tête comprise.
+func head_direction() -> Vector3:
+	if body == null or body.head == null or not body.head.is_inside_tree():
+		return Vector3(-sin(_heading), 0.0, -cos(_heading))
+	return -body.head.global_basis.z.normalized()
 
 
 func get_pose() -> String:
@@ -615,6 +625,7 @@ func _physics_process(dt: float) -> void:
 	if terrain == null:
 		return
 	_time += dt
+	_target_speed = 0.0
 	if _pose_lock > 0.0:
 		_pose_lock -= dt
 	if not _pose_queue.is_empty():
@@ -729,20 +740,26 @@ func _path_velocity(dt: float) -> Vector3:
 			if _no_progress > STUCK_TIME:
 				_block(_last_reason)
 				return Vector3.ZERO
+		_target_speed = sp / _ground_k()
 		return steer * sp
 	return Vector3.ZERO
 
 
-func _speed_here() -> float:
+## Facteur de vitesse du sol sous Lumi (herbe, sable, eau peu profonde…).
+func _ground_k() -> float:
 	var p := global_position
-	var base: float = SPEEDS.get(_pace, 1.1)
 	var k := terrain.speed_factor_at(p.x, p.z)
 	if water_depth <= 0.02 and (k <= 0.4):
 		k = 1.0   # sur une pierre ou un objet au-dessus de l'eau
+	return maxf(k, 0.2)
+
+
+func _speed_here() -> float:
+	var base: float = SPEEDS.get(_pace, 1.1)
 	var m := 1.0 - 0.2 * float(mood.get("sadness", 0.0)) - 0.25 * float(mood.get("fatigue", 0.0)) + 0.1 * float(mood.get("excitement", 0.0))
 	if held != null and float(held.prop("mass", 0.2)) > 0.3:
 		m *= 0.85
-	return base * maxf(k, 0.2) * clampf(m, 0.6, 1.15)
+	return base * _ground_k() * clampf(m, 0.6, 1.15)
 
 
 func _hazard(dir: Vector3) -> String:

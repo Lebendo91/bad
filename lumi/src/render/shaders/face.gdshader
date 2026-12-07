@@ -99,7 +99,7 @@ void fragment() {
 		white_a = max(white_a, hl * smoothstep(0.45, 0.7, open));
 		// Sourcils.
 		vec2 bc = vec2(sx * 0.36, 0.27 + brow_raise * 0.06);
-		float ang = -sx * brow_angle * 0.32;
+		float ang = sx * brow_angle * 0.32;
 		vec2 dir = vec2(cos(ang), sin(ang)) * 0.085;
 		float d_brow = sd_segment(f, bc - dir, bc + dir) - 0.02;
 		ink_a = max(ink_a, fill(d_brow) * brow_alpha);

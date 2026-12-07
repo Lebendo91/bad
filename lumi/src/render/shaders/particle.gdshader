@@ -13,7 +13,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
 #include "res://src/render/shaders/lumi_common.gdshaderinc"
 
 uniform vec4 ink_color = vec4(0.357, 0.29, 0.267, 1.0);   // Palette.INK
-uniform float ink_width = 0.075;                          // demi-épaisseur du trait (unités du panneau)
+uniform float ink_width = 0.075;                          // demi-épaisseur maximale du trait (unités du panneau)
 
 varying vec4 v_custom;
 
@@ -70,7 +70,7 @@ void fragment() {
 	float seed = v_custom.z;
 	vec3 base = COLOR.rgb;
 	float px = length(vec2(dFdx(p.x), dFdy(p.x))) + 1e-5;   // unités du panneau par pixel
-	float lw = max(ink_width, px * 0.7);                     // demi-épaisseur du trait d'encre
+	float lw = min(ink_width, px * 1.1);                     // demi-épaisseur du trait : ~1 px écran, plafonnée
 	float d = 1.0;            // distance signée au contour (négative à l'intérieur)
 	float inner = 1e3;        // distance aux traits intérieurs (nervure, filaments, volute)
 	float inner_w = lw * 0.6;

@@ -95,7 +95,6 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		wanted = Array(args[0].split(","))
-	var imgs: Array[Image] = []
 	for shot in wanted:
 		if not (shot in SHOTS):
 			continue
@@ -106,8 +105,7 @@ func _run() -> void:
 		var path := "%s/creature_%s.png" % [OUT_DIR, shot]
 		img.save_png(ProjectSettings.globalize_path(path))
 		print("[aperçu] %s -> %s (%d ms, %d i/s)" % [shot, path, Time.get_ticks_msec(), Engine.get_frames_per_second()])
-		imgs.append(img)
-	_save_sheet(imgs)
+	_save_sheet()
 	get_tree().quit()
 
 
@@ -134,6 +132,7 @@ func _stage(shot: String) -> void:
 	match shot:
 		"repos":
 			_frame(28.0, 10.0, 1.25)
+			C.look_at_point(cam.global_position, 3.0)
 			await _wait(1.5)
 		"profil":
 			_frame(90.0, 6.0, 1.3)
@@ -158,7 +157,8 @@ func _stage(shot: String) -> void:
 		"endormi":
 			C.sleep()
 			C.mood["fatigue"] = 1.0
-			_frame(40.0, 30.0, 1.2, 0.12)
+			# Couché sur le flanc gauche, le visage tourné vers sa droite.
+			_frame(-40.0, 22.0, 1.15, 0.1)
 			await _wait(3.0)
 		"joie":
 			C.mood.merge({"valence": 0.9, "arousal": 0.7, "joy": 1.0, "excitement": 0.5}, true)
@@ -189,6 +189,7 @@ func _stage(shot: String) -> void:
 			await _wait(0.3)
 			await C.perform("sit_on", e)
 			await _wait(1.2)
+			_frame(30.0, 12.0, 1.5, 0.5, C.rotation.y)
 		"porte":
 			var b = _add("ball", _home + fwd * 0.35 + Vector3(0, 0.15, 0))
 			await _wait(0.2)
@@ -198,7 +199,7 @@ func _stage(shot: String) -> void:
 			await _wait(1.4)
 		"saut":
 			var pj: Dictionary = C.get_script().predict_jump(0.35, 0.75)
-			_frame(80.0, 6.0, 1.9, 0.4)
+			_frame(80.0, 6.0, 2.1, 0.5 * float(pj["apex"]) + 0.25)
 			_cam["pos"] = _cam["pos"] + fwd * float(pj["apex_dist"])
 			_place_cam()
 			C.jump(fwd, 0.35, 0.75)
@@ -215,9 +216,9 @@ func _stage(shot: String) -> void:
 
 ## Cadre la caméra autour de Lumi : azimut relatif à son regard (0 = de face, > 0 = sa gauche),
 ## inclinaison, distance, hauteur du point visé au-dessus de ses pieds.
-func _frame(az_deg: float, pitch_deg: float, dist: float, aim := 0.27) -> void:
+func _frame(az_deg: float, pitch_deg: float, dist: float, aim := 0.27, heading := NAN) -> void:
 	_cam = {"az": deg_to_rad(az_deg), "pitch": deg_to_rad(pitch_deg), "dist": dist, "aim": aim,
-		"h": _heading, "pos": C.global_position}
+		"h": _heading if is_nan(heading) else heading, "pos": C.global_position}
 	_place_cam()
 
 
@@ -253,8 +254,14 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-## Planche contact : toutes les vues réduites, dans l'ordre, COLS par ligne.
-func _save_sheet(imgs: Array[Image]) -> void:
+## Planche contact : toutes les vues présentes dans tests/out (même celles d'un passage
+## précédent), réduites, dans l'ordre de SHOTS, COLS par ligne.
+func _save_sheet() -> void:
+	var imgs: Array[Image] = []
+	for shot in SHOTS:
+		var img := Image.load_from_file(ProjectSettings.globalize_path("%s/creature_%s.png" % [OUT_DIR, shot]))
+		if img != null and not img.is_empty():
+			imgs.append(img)
 	if imgs.is_empty():
 		return
 	var rows := int(ceil(float(imgs.size()) / COLS))

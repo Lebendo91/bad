@@ -281,7 +281,7 @@ func _on_probe(result: int, code: int, _headers: PackedStringArray, body: Packed
 			_next_probe_ms = Time.get_ticks_msec() + int(EXTERNAL_RETRY_S * 1000.0)
 		return   # pas encore prêt (503 pendant le chargement) : on réessaie
 	if backend == "external" and model_name == "":
-		var j: Variant = JSON.parse_string(body.get_string_from_utf8())
+		var j: Variant = LlmClient.parse_json(body)
 		if j is Dictionary and j.get("data") is Array and j["data"].size() > 0 and j["data"][0] is Dictionary:
 			model_name = str(j["data"][0].get("id", "")).left(120)
 	if state != "ready":

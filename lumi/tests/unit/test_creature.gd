@@ -54,7 +54,9 @@ func _test_walk() -> void:
 	var steps_before: int = W.count("footstep")
 	var goal := Vector3(-3.0, 0.0, -17.0)
 	C.go_to(goal, "walk", 0.2)
-	var r := await _wait_signal("arrived", 10.0)
+	var tgt := [0.0]
+	var r := await _wait_signal("arrived", 10.0, func() -> void: tgt[0] = maxf(tgt[0], float(C.get_proprio()["target_speed"])))
+	check(float(tgt[0]) > 0.9 and float(tgt[0]) < 1.4, "proprioception : vitesse voulue en marche (%.2f m/s)" % float(tgt[0]))
 	check(not r.is_empty() and r[0] == true, "marche de 5 m : arrivée signalée (ok)")
 	if not r.is_empty():
 		check(float(r[2]) < 6.0, "marche de 5 m en %.2f s (< 6 s)" % float(r[2]))
@@ -64,6 +66,14 @@ func _test_walk() -> void:
 	check(W.count("footstep") > steps_before + 6, "pas sonores émis (%d)" % (W.count("footstep") - steps_before))
 	await physics_frames(15)
 	check(C.get_proprio()["pose"] == "stand", "pose « stand » à l'arrêt")
+	check(float(C.get_proprio()["target_speed"]) == 0.0, "proprioception : vitesse voulue nulle à l'arrêt")
+	var hd: Vector3 = C.head_direction()
+	var fwd := Vector3(-sin(C.rotation.y), 0.0, -cos(C.rotation.y))
+	check(is_equal_approx(hd.length(), 1.0) and hd.dot(fwd) > 0.8, "head_direction : unitaire, vers l'avant (%.2f)" % hd.dot(fwd))
+	C.look_at_point(C.global_position + Vector3(0, 0.3, 0) + Vector3(fwd.z, 0.0, -fwd.x) * 1.0, 2.0)
+	await physics_frames(40)
+	var hd2: Vector3 = C.head_direction()
+	check(hd2.dot(Vector3(fwd.z, 0.0, -fwd.x)) > hd.dot(Vector3(fwd.z, 0.0, -fwd.x)) + 0.2, "head_direction suit la tête (regard de côté)")
 
 
 func _test_deep_water() -> void:

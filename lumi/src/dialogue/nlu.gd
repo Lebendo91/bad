@@ -188,9 +188,14 @@ static func parse(text: String) -> Dictionary:
 		found["whats_up"] = true
 	if _match_scold(w):
 		found["scold"] = true
-	if _match_praise(w):
+	# Compliments et affection : aussi sans les intensifs (« tu es très intelligent »).
+	var plain := PackedStringArray()
+	for t in w:
+		if not t in ["tres", "vraiment", "tellement", "si", "hyper", "vachement", "grave"]:
+			plain.append(t)
+	if _match_praise(w) or _match_praise(plain):
 		found["praise"] = true
-	if _has_any(w, AFFECTION):
+	if _has_any(w, AFFECTION) or _has_any(plain, AFFECTION):
 		found["affection"] = true
 	if _match_farewell(raw, w):
 		found["farewell"] = true

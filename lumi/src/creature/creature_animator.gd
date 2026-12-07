@@ -286,9 +286,9 @@ func _layer_pose() -> void:
 					tgt[f + 2] = -0.105
 					tgt[f + 3] = 0.95
 				else:
-					tgt[f + 1] = -0.05
-					tgt[f + 2] = -0.075
-					tgt[f + 3] = 0.35
+					tgt[f + 1] = -0.07
+					tgt[f + 2] = -0.09
+					tgt[f + 3] = 0.45
 		"lie":
 			tgt[BASE_PITCH] = 1.18
 			tgt[BASE_Y] = 0.105

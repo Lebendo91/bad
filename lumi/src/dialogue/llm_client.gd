@@ -59,7 +59,7 @@ func chat(messages: Array, max_tokens := 90, temperature := 0.7, stop: Array = [
 	_http = HTTPRequest.new()
 	_http.max_redirects = 0
 	_http.body_size_limit = MAX_RESPONSE_BYTES
-	_http.timeout = timeout_s + 5.0   # filet de sécurité ; le vrai délai est mesuré en temps réel
+	_http.timeout = 0.0   # le délai est mesuré ici en temps réel (voir _process)
 	add_child(_http)
 	_http.request_completed.connect(_on_completed.bind(id, _http))
 	var err := _http.request(base_url + "/chat/completions",
@@ -121,7 +121,7 @@ func _on_completed(result: int, code: int, _headers: PackedStringArray, body: Pa
 
 ## Lit une réponse /chat/completions : {ok, text, finish_reason} ou {ok: false, error}.
 static func parse_response(body: PackedByteArray) -> Dictionary:
-	var j: Variant = JSON.parse_string(body.get_string_from_utf8())
+	var j: Variant = parse_json(body)
 	if not j is Dictionary:
 		return {"ok": false, "error": "réponse illisible"}
 	if j.has("error"):
@@ -140,6 +140,14 @@ static func parse_response(body: PackedByteArray) -> Dictionary:
 			var fr: Variant = c0.get("finish_reason")
 			return {"ok": true, "text": content, "finish_reason": fr if fr is String else ""}
 	return {"ok": false, "error": "réponse sans texte"}
+
+
+## JSON -> Variant (null si invalide), sans message d'erreur dans la console.
+static func parse_json(body: PackedByteArray) -> Variant:
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) != OK:
+		return null
+	return json.data
 
 
 ## Normalise une adresse locale : « http://127.0.0.1:PORT/chemin » ou "" si elle est refusée.

@@ -288,6 +288,9 @@ func step(dt: float) -> void:
 			elif sh == Shape.SPLASH:
 				flip = 1.0 if ph < PI else -1.0
 		var alpha := clampf((life - age) / float(FADE_OUT[sh]), 0.0, 1.0) * clampf(age / float(FADE_IN[sh]), 0.0, 1.0)
+		if sh == Shape.PUFF:
+			# Une bouffée se dissipe tout au long de sa vie.
+			alpha = minf(alpha, (1.0 - u) * 1.3)
 		buffer[o] = s
 		buffer[o + 3] = p.x
 		buffer[o + 5] = s
